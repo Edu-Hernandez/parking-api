@@ -4,8 +4,12 @@ import com.edu.parking_api.companies.domain.model.Company;
 import com.edu.parking_api.companies.domain.model.CompanyStatus;
 import com.edu.parking_api.parkings.domain.model.Parking;
 import com.edu.parking_api.parkings.domain.model.ParkingStatus;
+import com.edu.parking_api.spaces.domain.model.ParkingSpace;
+import com.edu.parking_api.spaces.domain.model.SpaceStatus;
+import com.edu.parking_api.spaces.domain.model.SpaceType;
 import com.edu.parking_api.users.domain.model.User;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -35,5 +39,15 @@ public final class Fixtures {
     public static Parking parking(UUID id, UUID companyId, String name, ParkingStatus status) {
         return Parking.reconstitute(id, companyId, name, null, "Av. Principal 123", null, null, null,
                 Parking.DEFAULT_TIMEZONE, status, Instant.now(), Instant.now());
+    }
+
+    public static Parking parkingIn(UUID id, UUID companyId, ParkingStatus status, String timezone) {
+        return Parking.reconstitute(id, companyId, "Sede", null, "Av. Principal 123", null, null, null,
+                timezone, status, Instant.now(), Instant.now());
+    }
+
+    public static ParkingSpace space(UUID id, UUID parkingId, String code, SpaceStatus status) {
+        return ParkingSpace.reconstitute(id, parkingId, code, null, SpaceType.CAR, new BigDecimal("5.00"), null,
+                status, Instant.now(), Instant.now());
     }
 }
