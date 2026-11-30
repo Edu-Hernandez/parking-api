@@ -82,9 +82,11 @@ public final class PricingPolicy {
         }
 
         BigDecimal total = hourlyRate.multiply(BigDecimal.valueOf(regularBlocks));
-        for (long nightBlocks : nightBlocksByNight.values()) {
-            BigDecimal byTheHour = hourlyRate.multiply(BigDecimal.valueOf(nightBlocks));
-            total = total.add(byTheHour.min(nightPackage.rate()));
+        if (nightPackage != null) {
+            for (long nightBlocks : nightBlocksByNight.values()) {
+                BigDecimal byTheHour = hourlyRate.multiply(BigDecimal.valueOf(nightBlocks));
+                total = total.add(byTheHour.min(nightPackage.rate()));
+            }
         }
         return total;
     }

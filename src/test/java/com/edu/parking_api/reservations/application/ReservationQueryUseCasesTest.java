@@ -57,7 +57,6 @@ class ReservationQueryUseCasesTest {
     private final UUID customerId = UUID.randomUUID();
 
     private CompanyPermissionGuard guard;
-    private CompanyRepository companyRepository;
     private ParkingRepository parkingRepository;
     private ParkingSpaceRepository spaceRepository;
     private CustomerRepository customerRepository;
@@ -74,7 +73,7 @@ class ReservationQueryUseCasesTest {
     @BeforeEach
     void setUp() {
         guard = mock(CompanyPermissionGuard.class);
-        companyRepository = mock(CompanyRepository.class);
+        CompanyRepository companyRepository = mock(CompanyRepository.class);
         parkingRepository = mock(ParkingRepository.class);
         spaceRepository = mock(ParkingSpaceRepository.class);
         customerRepository = mock(CustomerRepository.class);
