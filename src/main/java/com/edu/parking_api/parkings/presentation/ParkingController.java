@@ -8,13 +8,19 @@ import com.edu.parking_api.parkings.application.CreateParkingUseCase;
 import com.edu.parking_api.parkings.application.DeactivateParkingUseCase;
 import com.edu.parking_api.parkings.application.GetParkingUseCase;
 import com.edu.parking_api.parkings.application.ListParkingsUseCase;
+import com.edu.parking_api.parkings.application.UpdateParkingPricingUseCase;
 import com.edu.parking_api.parkings.application.UpdateParkingUseCase;
 import com.edu.parking_api.parkings.application.dto.CreateParkingCommand;
 import com.edu.parking_api.parkings.application.dto.UpdateParkingCommand;
+import com.edu.parking_api.parkings.application.dto.UpdateParkingPricingCommand;
+import com.edu.parking_api.parkings.domain.model.NightPackage;
 import com.edu.parking_api.parkings.domain.model.Parking;
+import com.edu.parking_api.parkings.domain.model.ParkingPricing;
 import com.edu.parking_api.parkings.domain.model.ParkingStatus;
 import com.edu.parking_api.parkings.presentation.dto.CreateParkingRequest;
 import com.edu.parking_api.parkings.presentation.dto.ParkingResponse;
+import com.edu.parking_api.parkings.presentation.dto.PricingResponse;
+import com.edu.parking_api.parkings.presentation.dto.UpdateParkingPricingRequest;
 import com.edu.parking_api.parkings.presentation.dto.UpdateParkingRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -40,6 +46,7 @@ public class ParkingController {
     private final UpdateParkingUseCase updateParkingUseCase;
     private final DeactivateParkingUseCase deactivateParkingUseCase;
     private final ActivateParkingUseCase activateParkingUseCase;
+    private final UpdateParkingPricingUseCase updateParkingPricingUseCase;
 
     public ParkingController(
             CreateParkingUseCase createParkingUseCase,
@@ -47,13 +54,15 @@ public class ParkingController {
             ListParkingsUseCase listParkingsUseCase,
             UpdateParkingUseCase updateParkingUseCase,
             DeactivateParkingUseCase deactivateParkingUseCase,
-            ActivateParkingUseCase activateParkingUseCase) {
+            ActivateParkingUseCase activateParkingUseCase,
+            UpdateParkingPricingUseCase updateParkingPricingUseCase) {
         this.createParkingUseCase = createParkingUseCase;
         this.getParkingUseCase = getParkingUseCase;
         this.listParkingsUseCase = listParkingsUseCase;
         this.updateParkingUseCase = updateParkingUseCase;
         this.deactivateParkingUseCase = deactivateParkingUseCase;
         this.activateParkingUseCase = activateParkingUseCase;
+        this.updateParkingPricingUseCase = updateParkingPricingUseCase;
     }
 
     @PostMapping
@@ -132,6 +141,35 @@ public class ParkingController {
         return ResponseEntity.ok(toResponse(activateParkingUseCase.execute(actor.id(), companyId, parkingId)));
     }
 
+    @PutMapping("/{parkingId}/pricing")
+    public ResponseEntity<ParkingResponse> updatePricing(
+            @CurrentUser AuthenticatedUser actor,
+            @PathVariable UUID companyId,
+            @PathVariable UUID parkingId,
+            @Valid @RequestBody UpdateParkingPricingRequest request) {
+        UpdateParkingPricingRequest.NightPackageRequest night = request.getNightPackage();
+        Parking parking = updateParkingPricingUseCase.execute(actor.id(), new UpdateParkingPricingCommand(
+                companyId,
+                parkingId,
+                request.getCurrency(),
+                night == null ? null : night.getRate(),
+                night == null ? null : night.getStartsAt(),
+                night == null ? null : night.getEndsAt()
+        ));
+        return ResponseEntity.ok(toResponse(parking));
+    }
+
+    private static PricingResponse toPricingResponse(ParkingPricing pricing) {
+        NightPackage night = pricing.nightPackage();
+        return new PricingResponse(
+                pricing.currency(),
+                night == null
+                        ? null
+                        : new PricingResponse.NightPackageResponse(
+                                night.rate(), night.start().toString(), night.end().toString())
+        );
+    }
+
     private ParkingResponse toResponse(Parking parking) {
         return new ParkingResponse(
                 parking.getId(),
@@ -144,6 +182,7 @@ public class ParkingController {
                 parking.getPhone(),
                 parking.getTimezone(),
                 parking.getStatus(),
+                toPricingResponse(parking.getPricing()),
                 parking.getCreatedAt(),
                 parking.getUpdatedAt()
         );

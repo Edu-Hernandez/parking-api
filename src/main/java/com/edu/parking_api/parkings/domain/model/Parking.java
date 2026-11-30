@@ -4,6 +4,7 @@ import com.edu.parking_api.exception.InvalidInputException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.UUID;
@@ -37,6 +38,7 @@ public class Parking {
     private String phone;
     private String timezone;
     private ParkingStatus status;
+    private ParkingPricing pricing;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -55,6 +57,7 @@ public class Parking {
         parking.companyId = Objects.requireNonNull(companyId, "companyId es obligatorio");
         parking.applyDetails(name, description, address, latitude, longitude, phone, timezone);
         parking.status = ParkingStatus.ACTIVE;
+        parking.pricing = ParkingPricing.standard();
         return parking;
     }
 
@@ -69,6 +72,7 @@ public class Parking {
             String phone,
             String timezone,
             ParkingStatus status,
+            ParkingPricing pricing,
             Instant createdAt,
             Instant updatedAt) {
         Parking parking = new Parking();
@@ -82,6 +86,7 @@ public class Parking {
         parking.phone = phone;
         parking.timezone = timezone;
         parking.status = status;
+        parking.pricing = pricing;
         parking.createdAt = createdAt;
         parking.updatedAt = updatedAt;
         return parking;
@@ -97,6 +102,11 @@ public class Parking {
             String phone,
             String timezone) {
         applyDetails(name, description, address, latitude, longitude, phone, timezone);
+    }
+
+    /** Reemplaza la configuración de tarifas. Sin los datos del paquete nocturno, el paquete se elimina. */
+    public void updatePricing(String currency, BigDecimal nightRate, LocalTime nightStart, LocalTime nightEnd) {
+        this.pricing = ParkingPricing.of(currency, nightRate, nightStart, nightEnd);
     }
 
     /** Idempotente: desactivar un estacionamiento ya inactivo no cambia nada. */
@@ -235,6 +245,10 @@ public class Parking {
 
     public ParkingStatus getStatus() {
         return status;
+    }
+
+    public ParkingPricing getPricing() {
+        return pricing;
     }
 
     public Instant getCreatedAt() {

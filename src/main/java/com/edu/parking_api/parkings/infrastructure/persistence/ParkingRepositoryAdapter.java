@@ -10,6 +10,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +36,16 @@ public class ParkingRepositoryAdapter implements ParkingRepository {
     public Optional<Parking> findByIdAndCompanyId(UUID id, UUID companyId) {
         return parkingJpaRepository.findByIdAndCompanyId(id, companyId)
                 .map(ParkingPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Parking> findById(UUID id) {
+        return parkingJpaRepository.findById(id).map(ParkingPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public List<Parking> findAllById(Collection<UUID> ids) {
+        return parkingJpaRepository.findAllById(ids).stream().map(ParkingPersistenceMapper::toDomain).toList();
     }
 
     @Override

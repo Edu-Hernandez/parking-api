@@ -6,6 +6,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Entity
@@ -27,7 +28,7 @@ public class ParkingJpaEntity {
     @Column(columnDefinition = "text")
     private String description;
 
-    @Column(nullable = false, length = 255)
+    @Column()
     private String address;
 
     @Column(precision = 10, scale = 7)
@@ -44,6 +45,18 @@ public class ParkingJpaEntity {
 
     @Column(nullable = false, length = 20)
     private String status;
+
+    @Column(nullable = false, length = 3)
+    private String currency;
+
+    @Column(name = "night_rate", precision = 10, scale = 2)
+    private BigDecimal nightRate;
+
+    @Column(name = "night_start_time")
+    private LocalTime nightStartTime;
+
+    @Column(name = "night_end_time")
+    private LocalTime nightEndTime;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -135,6 +148,38 @@ public class ParkingJpaEntity {
 
     public void setTimezone(String timezone) {
         this.timezone = timezone;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    public BigDecimal getNightRate() {
+        return nightRate;
+    }
+
+    public void setNightRate(BigDecimal nightRate) {
+        this.nightRate = nightRate;
+    }
+
+    public LocalTime getNightStartTime() {
+        return nightStartTime;
+    }
+
+    public void setNightStartTime(LocalTime nightStartTime) {
+        this.nightStartTime = nightStartTime;
+    }
+
+    public LocalTime getNightEndTime() {
+        return nightEndTime;
+    }
+
+    public void setNightEndTime(LocalTime nightEndTime) {
+        this.nightEndTime = nightEndTime;
     }
 
     public String getStatus() {

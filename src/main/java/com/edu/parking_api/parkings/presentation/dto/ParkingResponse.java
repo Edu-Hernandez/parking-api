@@ -17,6 +17,7 @@ public record ParkingResponse(
         String phone,
         String timezone,
         ParkingStatus status,
+        PricingResponse pricing,
         Instant createdAt,
         Instant updatedAt
 ) {}

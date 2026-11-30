@@ -24,4 +24,12 @@ public class ParkingLookup {
         return parkingRepository.findByIdAndCompanyId(parkingId, companyId)
                 .orElseThrow(ParkingNotFoundException::new);
     }
+
+    /**
+     * Sin ámbito de empresa. Solo para consultas de cara al cliente, que el llamador debe limitar
+     * a datos no sensibles; las operaciones de gestión siempre usan {@link #get(UUID, UUID)}.
+     */
+    public Parking getById(UUID parkingId) {
+        return parkingRepository.findById(parkingId).orElseThrow(ParkingNotFoundException::new);
+    }
 }
