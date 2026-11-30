@@ -158,7 +158,7 @@ Si se dejara `update` junto con Flyway, los dos intentarían tocar el mismo esqu
 
 ### Estructura del proyecto
 
-Cada módulo (`auth`, `users`, `companies`, `members`, `parkings`, `spaces`, `schedules`) tiene las mismas capas:
+Cada módulo (`auth`, `users`, `companies`, `members`, `parkings`, `spaces`, `schedules`, `vehicles`, `customers`, `reservations`) tiene las mismas capas:
 
 ```text
 presentation    controllers y DTOs de entrada/salida (validación con Bean Validation)
@@ -217,10 +217,14 @@ migration/
 ├── V5__create_parking_permissions.sql   permisos de estacionamientos (PARKINGS_*)
 ├── V6__create_parking_space_permissions.sql  permisos de espacios (SPACES_*)
 ├── V7__schedule_ranges_and_exceptions.sql    varios tramos por día y excepciones por fecha
-└── V8__create_schedule_permissions.sql       permisos de horarios (SCHEDULES_*)
+├── V8__create_schedule_permissions.sql       permisos de horarios (SCHEDULES_*)
+├── V9__parking_pricing.sql                   moneda y paquete nocturno por estacionamiento
+├── V10__customers_and_vehicle_owners.sql     clientes de mostrador y dueño del vehículo (usuario o cliente)
+├── V11__reservation_lifecycle_and_payment.sql  cliente de la reserva, IN_PROGRESS, pago, tarifas congeladas y bloqueo optimista
+└── V12__create_customer_and_reservation_permissions.sql  permisos CUSTOMERS_* y RESERVATIONS_*
 ```
 
-La siguiente migración será `V9__...sql`.
+La siguiente migración será `V13__...sql`.
 
 `V1__create_initial_schema.sql` tiene que llevar el `CREATE` del esquema inicial antes del primer arranque con Flyway. Si la API arranca con ese archivo vacío, Flyway lo marca como aplicado. El SQL ya no puede entrar en `V1`: iría en `V2__...sql`.
 
@@ -336,6 +340,23 @@ Prefijo `/api/v1`. Salvo los públicos, todos los endpoints exigen `Authorizatio
 | PUT | `/companies/{companyId}/parkings/{parkingId}/schedule/exceptions/{date}` | Permiso `SCHEDULES_UPDATE` (empresa activa): crea o reemplaza la excepción de esa fecha |
 | DELETE | `/companies/{companyId}/parkings/{parkingId}/schedule/exceptions/{date}` | Permiso `SCHEDULES_UPDATE` (empresa activa): 204, o 404 si no había excepción |
 | GET | `/companies/{companyId}/parkings/{parkingId}/schedule/operating?from=...&to=...` | Permiso `SCHEDULES_VIEW`: ¿opera de forma continua en el intervalo? |
+| PUT | `/companies/{companyId}/parkings/{parkingId}/pricing` | Permiso `PARKINGS_UPDATE` (empresa activa): moneda y paquete nocturno |
+| POST, GET | `/vehicles` | Usuario autenticado: registra y lista sus vehículos |
+| GET, PUT, DELETE | `/vehicles/{vehicleId}` | Usuario autenticado, solo sus vehículos (el DELETE da 409 si tuvo reservas) |
+| GET | `/parkings/{parkingId}/availability?from=...&to=...&spaceType=...` | Usuario autenticado: plazas libres y si el estacionamiento opera en el intervalo |
+| POST, GET | `/reservations` | Usuario autenticado: reserva de autoservicio y su historial; filtros `status`, `parkingId`, `from`, `to`, `page`, `size` |
+| GET | `/reservations/{reservationId}` | Usuario autenticado, solo las suyas |
+| POST | `/reservations/{reservationId}/cancel` | Usuario autenticado, solo las suyas, antes de que empiece la reserva |
+| POST | `/companies/{companyId}/customers` | Permiso `CUSTOMERS_CREATE`; admite `vehicle` opcional |
+| GET | `/companies/{companyId}/customers` | Permiso `CUSTOMERS_VIEW`; búsqueda por `documentType` + `documentNumber` o por `licensePlate`; `page`, `size` |
+| GET | `/companies/{companyId}/customers/{customerId}` | Permiso `CUSTOMERS_VIEW`: cliente y sus vehículos |
+| PUT | `/companies/{companyId}/customers/{customerId}` | Permiso `CUSTOMERS_UPDATE` |
+| POST | `/companies/{companyId}/customers/{customerId}/vehicles` | Permiso `CUSTOMERS_CREATE`: registra un vehículo a nombre del cliente |
+| POST | `/companies/{companyId}/reservations` | Permiso `RESERVATIONS_CREATE`: reserva o ingreso en mostrador |
+| GET | `/companies/{companyId}/reservations`, `/{reservationId}` | Permiso `RESERVATIONS_VIEW`; filtros `status`, `parkingId`, `from`, `to`, `page`, `size` |
+| POST | `/companies/{companyId}/reservations/{reservationId}/check-in`, `/check-out`, `/no-show` | Permiso `RESERVATIONS_CHECK_IN_OUT` |
+| POST | `/companies/{companyId}/reservations/{reservationId}/payments` | Permiso `RESERVATIONS_REGISTER_PAYMENT` |
+| POST | `/companies/{companyId}/reservations/{reservationId}/cancel` | Permiso `RESERVATIONS_CANCEL` |
 
 El login devuelve un access token de 15 minutos y un refresh token de 14 días, que se guarda hasheado y se puede revocar.
 
@@ -358,6 +379,12 @@ Los roles (`OWNER`, `ADMIN`, `EMPLOYEE`) y lo que puede hacer cada uno viven en 
 | `OWNER` | Ninguno por defecto | Ninguno por defecto | Ninguno por defecto | Ninguno por defecto |
 | `EMPLOYEE` | Ninguno | `PARKINGS_VIEW` | `SPACES_VIEW` | `SCHEDULES_VIEW` |
 
+| Rol | Permisos de clientes | Permisos de reservas |
+| --- | --- | --- |
+| `ADMIN` | `CUSTOMERS_VIEW`, `CUSTOMERS_CREATE`, `CUSTOMERS_UPDATE` | `RESERVATIONS_VIEW`, `RESERVATIONS_CREATE`, `RESERVATIONS_CHECK_IN_OUT`, `RESERVATIONS_REGISTER_PAYMENT`, `RESERVATIONS_CANCEL` |
+| `OWNER` | Ninguno por defecto | Ninguno por defecto |
+| `EMPLOYEE` | `CUSTOMERS_VIEW`, `CUSTOMERS_CREATE` | `RESERVATIONS_VIEW`, `RESERVATIONS_CREATE`, `RESERVATIONS_CHECK_IN_OUT`, `RESERVATIONS_REGISTER_PAYMENT` (sin cancelar) |
+
 - Los roles privilegiados (`OWNER`) solo los gestiona quien tenga `MEMBERS_MANAGE_PRIVILEGED`; hoy nadie lo tiene salvo el owner de plataforma, que no necesita permisos.
 - Nadie puede modificar ni retirar su propia membresía (403).
 - Un usuario puede pertenecer a varias empresas con roles distintos.
@@ -367,7 +394,7 @@ Los roles (`OWNER`, `ADMIN`, `EMPLOYEE`) y lo que puede hacer cada uno viven en 
 - **Unicidad:** el `code` es único dentro de cada estacionamiento (`UNIQUE (parking_id, code)`). El código se guarda sin espacios en los extremos y en mayúsculas, así que `a-01` y ` A-01 ` son el mismo código. El mismo código puede repetirse en otro estacionamiento. Duplicado: 409.
 - **Validaciones:** `spaceType` obligatorio (`CAR`, `MOTORCYCLE`, `SUV`, `BICYCLE`); al menos una tarifa (`hourlyRate` o `dailyRate`), sin negativos y con hasta 2 decimales.
 - **Estado administrativo (`status`):** `AVAILABLE`, `MAINTENANCE` o `INACTIVE`. Lo decide el administrador y se cambia solo con `PATCH .../status`; el `PUT` nunca lo modifica. `AVAILABLE` significa "habilitada para recibir reservas", no "libre ahora".
-- **Disponibilidad:** no es un campo del espacio. Se calculará a partir de `reservations` (`PENDING` y `CONFIRMED` que se solapen con el rango pedido) y solo para plazas `AVAILABLE`. Ese cálculo llega con el módulo de reservas; el estado de la plaza nunca lo sustituye.
+- **Disponibilidad:** no es un campo del espacio. Se calcula a partir de `reservations` (`PENDING`, `CONFIRMED` e `IN_PROGRESS` que se solapen con el rango pedido) y solo para plazas `AVAILABLE`; el estado de la plaza nunca lo sustituye. Ver "Reservas".
 - Los espacios no se borran: se ponen en `INACTIVE` para conservar el historial de reservas.
 
 ### Horarios (`parking_schedules` y `parking_schedule_exceptions`)
@@ -403,6 +430,44 @@ Los roles (`OWNER`, `ADMIN`, `EMPLOYEE`) y lo que puede hacer cada uno viven en 
 - **Zona horaria:** los instantes se convierten a la zona del estacionamiento, así que el mismo intervalo da respuestas distintas según la cochera (13:00Z a 15:00Z son 08:00 a 10:00 en Lima y 14:00 a 16:00 en Madrid). Los cambios de hora (DST) se respetan.
 - **Motivos** (`reason`, `null` si opera): `PARKING_INACTIVE`, `SCHEDULE_NOT_CONFIGURED`, `CLOSED_BY_EXCEPTION`, `CLOSED_DAY` y `OUTSIDE_HOURS`.
 - Esta consulta solo responde por el horario. No mira el estado de las plazas ni las reservas.
+
+### Vehículos y clientes
+
+- **Placa:** se normaliza (mayúsculas, sin espacios ni guiones) y debe tener de 5 a 10 letras o dígitos. Una placa pertenece a un solo usuario en toda la plataforma (`409` si ya está registrada).
+- **Dueño del vehículo:** exactamente uno entre un usuario (`user_id`) y un cliente de mostrador (`customer_id` + `company_id`). Un cliente no puede repetir placa dentro de su empresa.
+- **Borrado:** un vehículo con cualquier reserva (de cualquier estado) no se borra: `409`.
+- **Clientes (`customers`):** son por empresa. Documento `DNI` (8 dígitos), `CE` (9 a 12 caracteres) o `PASSPORT` (6 a 12); único por empresa y tipo. El operador los busca por documento o por placa y, si no existen, se dan de alta junto con su vehículo al crear la reserva de mostrador.
+- **Ámbito:** una reserva, cliente o vehículo de otra empresa o usuario responde `404`, no `403`. Los datos del cliente solo salen en la vista de empresa; el usuario no ve datos de clientes.
+
+### Tarifas
+
+`PUT .../parkings/{parkingId}/pricing` define la moneda (ISO 4217, por defecto `PEN`) y un paquete nocturno opcional: `{ "currency": "PEN", "nightPackage": { "rate": 5.00, "startsAt": "20:00", "endsAt": "08:00" } }`. Las tarifas incluyen impuestos y la hora es la local del estacionamiento.
+
+- **`HOURLY`:** bloques de 60 minutos, redondeando hacia arriba, a la tarifa por hora de la plaza.
+- **Paquete nocturno:** las horas que caen dentro de la ventana de cada noche cuestan, como máximo, la tarifa del paquete; lo que queda fuera se cobra por hora.
+- **`DAILY`:** bloques de 24 horas redondeando hacia arriba, con la tarifa diaria de la plaza. Máximo 366 días.
+- **Importe congelado:** al crear la reserva se guardan el total y las tarifas (moneda, tarifa, paquete nocturno y zona horaria). Cambiar las tarifas después no altera reservas existentes.
+
+### Reservas
+
+**Estados**
+
+```text
+PENDING     -> CONFIRMED | CANCELLED              (reservado; ningún flujo actual crea PENDING)
+CONFIRMED   -> IN_PROGRESS (ingreso) | CANCELLED | NO_SHOW (después del inicio)
+IN_PROGRESS -> COMPLETED (salida)
+COMPLETED, CANCELLED y NO_SHOW son terminales
+```
+
+- **Bloquean la plaza:** `PENDING`, `CONFIRMED` e `IN_PROGRESS`. Una restricción de exclusión en PostgreSQL (`reservations_no_overlapping_active`) impide solapes aunque lleguen dos peticiones a la vez; el perdedor recibe `409`. El solape se define como `inicio_existente < fin_pedido AND fin_existente > inicio_pedido`, así que dos reservas pueden tocarse en un extremo.
+- **Autoservicio** (`POST /reservations`): el usuario elige estacionamiento, plaza, su vehículo, tipo e intervalo. El servidor calcula el total; la reserva nace `CONFIRMED`. El estacionamiento debe operar en todo el intervalo y la plaza estar `AVAILABLE` y ser del tipo del vehículo.
+- **Mostrador** (`POST /companies/{companyId}/reservations`): el cliente es `customerId` o `newCustomer`; el vehículo es `vehicleId` (del cliente) o `newVehicle`. Con `checkInNow: true` el inicio es la hora actual y la reserva nace `IN_PROGRESS`; sin él, `startAt` es obligatorio y nace `CONFIRMED`.
+- **Cliente de la reserva:** exactamente uno entre `user_id` y `customer_id`.
+- **Cancelar:** el usuario, solo antes del inicio; un operador con `RESERVATIONS_CANCEL`, mientras no haya ingresado. Un `NO_SHOW` solo se marca pasado el inicio.
+- **Salida (`check-out`):** si ocurre después del fin reservado, el total se recalcula hasta la hora real con las tarifas congeladas; si sale antes, el total no baja.
+- **Pagos:** `paid_amount` se acumula con cada `POST .../payments` (`{ "amount": 10.00, "method": "CASH" }`; medios `CASH`, `CARD`, `TRANSFER`). No puede superar el saldo, no se admite en reservas canceladas o no presentadas, y se puede cobrar al ingreso (campo `payment` al crear) o a la salida. `paymentStatus` es `UNPAID`, `PARTIAL` o `PAID` y `balanceDue` es el saldo.
+- **Concurrencia:** las transiciones usan bloqueo optimista (`version`); una modificación simultánea responde `409`.
+- **Historial:** `GET /reservations` (usuario) y `GET /companies/{companyId}/reservations` (empresa) devuelven páginas ordenadas por inicio descendente. `size` se limita a 100 y `page` mínimo es 0. Filtrar por un estacionamiento ajeno responde `404`.
 
 ## 9. Pruebas
 
