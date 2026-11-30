@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "parking-api",
-    "description": "Pruebas de BE-08 (estacionamientos). Ejecutar la carpeta 0 en orden y luego las demás (o usar Run collection). Requiere la API en http://localhost:8080.",
+    "description": "Pruebas de BE-08 (estacionamientos) BE-09 (espacios) y BE-10 (horarios). Ejecutar la carpeta 0 en orden y luego las demás (o usar Run collection). Requiere la API en http://localhost:8080.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1726,6 +1726,4567 @@
           }
         }
       ]
+    },
+    {
+      "name": "4. CRUD de espacios (admin de A)",
+      "item": [
+        {
+          "name": "Crear espacio (el código se normaliza a mayúsculas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set('spaceId', pm.response.json().id); }",
+                  "pm.test('código A-01 y estado administrativo AVAILABLE', function () { const b = pm.response.json(); pm.expect(b.code).to.eql('A-01'); pm.expect(b.status).to.eql('AVAILABLE'); pm.expect(b.parkingId).to.eql(pm.collectionVariables.get('parkingId')); });",
+                  "pm.test('no expone disponibilidad por reservas', function () { pm.expect(pm.response.json()).to.not.have.property('available'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"a-01\",\n  \"description\": \"Planta baja\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5.5,\n  \"dailyRate\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear segundo espacio (solo tarifa diaria)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.expect([201]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"B-01\",\n  \"spaceType\": \"MOTORCYCLE\",\n  \"dailyRate\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('ordenado por código', function () { const c = pm.response.json().items.map(i => i.code); pm.expect(c).to.eql([...c].sort()); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar por tipo MOTORCYCLE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('solo motos', function () { pm.response.json().items.forEach(i => pm.expect(i.spaceType).to.eql('MOTORCYCLE')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces?spaceType=MOTORCYCLE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ],
+              "query": [
+                {
+                  "key": "spaceType",
+                  "value": "MOTORCYCLE"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Consultar uno",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Editar (PUT reemplaza datos, no el estado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('datos nuevos', function () { const b = pm.response.json(); pm.expect(b.spaceType).to.eql('SUV'); pm.expect(b.dailyRate).to.eql(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"A-01\",\n  \"description\": \"Techada\",\n  \"spaceType\": \"SUV\",\n  \"hourlyRate\": 8,\n  \"dailyRate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Poner en MAINTENANCE (estado administrativo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('solo cambia el estado', function () { const b = pm.response.json(); pm.expect(b.status).to.eql('MAINTENANCE'); pm.expect(b.code).to.eql('A-01'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"MAINTENANCE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar solo MAINTENANCE (sigue existiendo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces?status=MAINTENANCE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "MAINTENANCE"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reactivar (AVAILABLE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"AVAILABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Espacios: unicidad y validaciones",
+      "item": [
+        {
+          "name": "Código duplicado en la misma cochera (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.expect([409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \" A-01 \",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Código duplicado en otro caso de mayúsculas (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.expect([409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"a-01\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Editar con el código de otro espacio (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.expect([409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"B-01\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Código vacío (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"  \",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Falta el tipo (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"X-1\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tipo inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"X-1\",\n  \"spaceType\": \"TRUCK\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sin ninguna tarifa (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"X-1\",\n  \"spaceType\": \"CAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tarifa negativa (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"X-1\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tarifa con 3 decimales (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"X-1\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5.123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"BUSY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Falta el estado (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Filtro de tipo inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces?spaceType=TRUCK",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ],
+              "query": [
+                {
+                  "key": "spaceType",
+                  "value": "TRUCK"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Espacio inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.expect([404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Espacios: permisos y alcance",
+      "item": [
+        {
+          "name": "Empleado: listar (permitido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empleado: consultar uno (permitido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empleado: crear (sin permiso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"Z-1\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empleado: editar (sin permiso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"A-01\",\n  \"spaceType\": \"CAR\",\n  \"hourlyRate\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empleado: cambiar estado (sin permiso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces/{{spaceId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces",
+                "{{spaceId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin de A: listar espacios por la ruta de la empresa B (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyB}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyB}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Owner: parking de A por la ruta de B (404, no se filtra)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.expect([404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyB}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyB}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sin token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', function () { pm.expect([401]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/spaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "spaces"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Horario semanal (admin de A)",
+      "item": [
+        {
+          "name": "Consultar antes de configurar (configured = false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('sin horario configurado', function () { const b = pm.response.json(); pm.expect(b.days.length).to.eql(7); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sin horario: no opera (SCHEDULE_NOT_CONFIGURED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('motivo', function () { pm.expect(pm.response.json().reason).to.eql('SCHEDULE_NOT_CONFIGURED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T16:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Definir la semana (turno partido, nocturno del viernes, domingo cerrado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('configurada con 7 días', function () { const b = pm.response.json(); pm.expect(b.configured).to.eql(true); pm.expect(b.days.length).to.eql(7); });",
+                  "pm.test('lunes con dos tramos', function () { pm.expect(pm.response.json().days[0].ranges.length).to.eql(2); });",
+                  "pm.test('viernes con tramo nocturno', function () { const f = pm.response.json().days[4]; pm.expect(f.ranges[2].closesNextDay).to.eql(true); });",
+                  "pm.test('sábado (no enviado) queda cerrado', function () { pm.expect(pm.response.json().days[5].closed).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 2,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 3,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 4,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 5,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"22:00\",\n          \"closesAt\": \"04:00\",\n          \"closesNextDay\": true\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 7,\n      \"closed\": true,\n      \"ranges\": []\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Consultar la semana guardada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('configured = true', function () { pm.expect(pm.response.json().configured).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves 09:00-11:00 Lima: opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T16:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves 08:00-12:00 Lima (de apertura a cierre): opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T13:00:00Z&to=2026-12-24T17:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T13:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T17:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves desde 07:59 Lima: no opera (OUTSIDE_HOURS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = false', function () { pm.expect(b.operating).to.eql(false); });",
+                  "pm.test('motivo = OUTSIDE_HOURS', function () { pm.expect(b.reason).to.eql('OUTSIDE_HOURS'); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T12:59:00Z&to=2026-12-24T16:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T12:59:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves 11:00-15:00 Lima (cruza el hueco): no opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = false', function () { pm.expect(b.operating).to.eql(false); });",
+                  "pm.test('motivo = OUTSIDE_HOURS', function () { pm.expect(b.reason).to.eql('OUTSIDE_HOURS'); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T16:00:00Z&to=2026-12-24T20:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T16:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T20:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Domingo (cerrado): no opera (CLOSED_DAY)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = false', function () { pm.expect(b.operating).to.eql(false); });",
+                  "pm.test('motivo = CLOSED_DAY', function () { pm.expect(b.reason).to.eql('CLOSED_DAY'); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-27T15:00:00Z&to=2026-12-27T17:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-27T15:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-27T17:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Viernes 23:00 a sábado 03:00 Lima (nocturno): opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-26T04:00:00Z&to=2026-12-26T08:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-26T04:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-26T08:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Viernes 23:00 a sábado 05:00 Lima (pasa el cierre de las 04:00): no opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = false', function () { pm.expect(b.operating).to.eql(false); });",
+                  "pm.test('motivo = CLOSED_DAY', function () { pm.expect(b.reason).to.eql('CLOSED_DAY'); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-26T04:00:00Z&to=2026-12-26T10:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-26T04:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-26T10:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves 09:00-11:00 con offset -05:00 (mismo instante que 14:00Z-16:00Z): opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T09:00:00-05:00&to=2026-12-24T11:00:00-05:00",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T09:00:00-05:00"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T11:00:00-05:00"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Excepciones por fecha (admin de A)",
+      "item": [
+        {
+          "name": "Cerrar el 24/12 (feriado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('cerrada con motivo', function () { const b = pm.response.json(); pm.expect(b.closed).to.eql(true); pm.expect(b.reason).to.eql('Nochebuena'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": true,\n  \"reason\": \"Nochebuena\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Jueves 24/12 09:00-11:00 Lima con feriado: no opera (CLOSED_BY_EXCEPTION)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = false', function () { pm.expect(b.operating).to.eql(false); });",
+                  "pm.test('motivo = CLOSED_BY_EXCEPTION', function () { pm.expect(b.reason).to.eql('CLOSED_BY_EXCEPTION'); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T16:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Horario especial el 24/12 (08:00-14:00 corrido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('un tramo propio', function () { const b = pm.response.json(); pm.expect(b.closed).to.eql(false); pm.expect(b.ranges.length).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": false,\n  \"reason\": \"Horario especial\",\n  \"ranges\": [\n    {\n      \"opensAt\": \"08:00\",\n      \"closesAt\": \"14:00\",\n      \"closesNextDay\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Jueves 24/12 09:00-13:00 Lima con horario especial: opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T18:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T18:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves 24/12 18:00-19:00 Lima (fuera del horario especial): no opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = false', function () { pm.expect(b.operating).to.eql(false); });",
+                  "pm.test('motivo = OUTSIDE_HOURS', function () { pm.expect(b.reason).to.eql('OUTSIDE_HOURS'); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T23:00:00Z&to=2026-12-25T00:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T23:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-25T00:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Abrir un domingo normalmente cerrado (27/12)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-27",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-27"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": false,\n  \"reason\": \"Evento\",\n  \"ranges\": [\n    {\n      \"opensAt\": \"10:00\",\n      \"closesAt\": \"14:00\",\n      \"closesNextDay\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Domingo 27/12 10:00-12:00 Lima con excepción: opera",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-27T15:00:00Z&to=2026-12-27T17:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-27T15:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-27T17:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar excepciones de diciembre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('dos fechas ordenadas', function () { const b = pm.response.json(); pm.expect(b.map(e => e.date)).to.eql(['2026-12-24', '2026-12-27']); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions?from=2026-12-01&to=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar excepciones de enero (vacío)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test('vacío', function () { pm.expect(pm.response.json().length).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions?from=2027-01-01&to=2027-01-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2027-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-01-31"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar la excepción del 24/12",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204', function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jueves 24/12 09:00-11:00 Lima sin excepción: vuelve a regir el horario semanal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "const b = pm.response.json();",
+                  "pm.test('operating = true', function () { pm.expect(b.operating).to.eql(true); });",
+                  "pm.test('motivo = None', function () { pm.expect(b.reason).to.eql(null); });",
+                  "pm.test('zona de la cochera', function () { pm.expect(b.timezone).to.eql('America/Lima'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T16:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar la excepción del 24/12 otra vez (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.expect([404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar la excepción del 27/12",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204', function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-27",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-27"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Horarios: validaciones (todas deben dar 400)",
+      "item": [
+        {
+          "name": "Tramos solapados el mismo día",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"13:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"12:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Nocturno del viernes solapado con el sábado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 5,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"22:00\",\n          \"closesAt\": \"04:00\",\n          \"closesNextDay\": true\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 6,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"02:00\",\n          \"closesAt\": \"06:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Nocturno del domingo solapado con el lunes (vuelta de la semana)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 7,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"22:00\",\n          \"closesAt\": \"02:00\",\n          \"closesNextDay\": true\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"01:00\",\n          \"closesAt\": \"05:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cierre anterior a la apertura sin closesNextDay",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 5,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"22:00\",\n          \"closesAt\": \"04:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "closesNextDay con cierre posterior a la apertura",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 5,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": true\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Día cerrado con tramos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": true,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Día abierto sin tramos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": []\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Día repetido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Día fuera de 1 a 7",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 8,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Día 0 (la convención es 1 a 7)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 0,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Semana vacía",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Falta la hora de cierre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\"\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Hora con formato inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"8am\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Hora con segundos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00:30\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Excepción abierta sin tramos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Excepción cerrada con tramos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": true,\n  \"ranges\": [\n    {\n      \"opensAt\": \"08:00\",\n      \"closesAt\": \"12:00\",\n      \"closesNextDay\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Excepción con tramos solapados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": false,\n  \"ranges\": [\n    {\n      \"opensAt\": \"08:00\",\n      \"closesAt\": \"13:00\",\n      \"closesNextDay\": false\n    },\n    {\n      \"opensAt\": \"12:00\",\n      \"closesAt\": \"14:00\",\n      \"closesNextDay\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fecha de excepción inválida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/24-12-2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "24-12-2026"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar con rango de fechas invertido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions?from=2026-12-31&to=2026-12-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-31"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operación: inicio igual al fin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T14:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T14:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operación: inicio posterior al fin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T16:00:00Z&to=2026-12-24T14:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T16:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T14:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operación: intervalo de más de 31 días",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-01T00:00:00Z&to=2027-02-01T00:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01T00:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-02-01T00:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operación: fecha sin offset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00&to=2026-12-24T16:00:00",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Horarios: permisos y alcance",
+      "item": [
+        {
+          "name": "Empleado: consultar horario (permitido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empleado: listar excepciones (permitido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empleado: consultar si opera (permitido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/operating?from=2026-12-24T14:00:00Z&to=2026-12-24T16:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "operating"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-24T14:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-24T16:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empleado: definir horario (sin permiso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"dayOfWeek\": 1,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 2,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 3,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 4,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 5,\n      \"closed\": false,\n      \"ranges\": [\n        {\n          \"opensAt\": \"08:00\",\n          \"closesAt\": \"12:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"14:00\",\n          \"closesAt\": \"20:00\",\n          \"closesNextDay\": false\n        },\n        {\n          \"opensAt\": \"22:00\",\n          \"closesAt\": \"04:00\",\n          \"closesNextDay\": true\n        }\n      ]\n    },\n    {\n      \"dayOfWeek\": 7,\n      \"closed\": true,\n      \"ranges\": []\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empleado: crear excepción (sin permiso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empleado: eliminar excepción (sin permiso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule/exceptions/2026-12-24",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule",
+                "exceptions",
+                "2026-12-24"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin de A: horario por la ruta de la empresa B (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyB}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyB}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Owner: parking de A pedido por la ruta de B (404, no se filtra)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.expect([404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyB}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyB}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sin token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', function () { pm.expect([401]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/{{companyA}}/parkings/{{parkingId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "companies",
+                "{{companyA}}",
+                "parkings",
+                "{{parkingId}}",
+                "schedule"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -1771,6 +6332,10 @@
     },
     {
       "key": "empDoc",
+      "value": ""
+    },
+    {
+      "key": "spaceId",
       "value": ""
     }
   ]

@@ -158,7 +158,7 @@ Si se dejara `update` junto con Flyway, los dos intentarían tocar el mismo esqu
 
 ### Estructura del proyecto
 
-Cada módulo (`auth`, `users`, `companies`, `members`, `parkings`) tiene las mismas capas:
+Cada módulo (`auth`, `users`, `companies`, `members`, `parkings`, `spaces`, `schedules`) tiene las mismas capas:
 
 ```text
 presentation    controllers y DTOs de entrada/salida (validación con Bean Validation)
@@ -214,10 +214,13 @@ migration/
 ├── V2__create_refresh_tokens.sql        sesiones con refresh token
 ├── V3__add_platform_owner_to_users.sql  owner de la plataforma
 ├── V4__create_permissions.sql           permisos por rol y roles privilegiados
-└── V5__create_parking_permissions.sql   permisos de estacionamientos (PARKINGS_*)
+├── V5__create_parking_permissions.sql   permisos de estacionamientos (PARKINGS_*)
+├── V6__create_parking_space_permissions.sql  permisos de espacios (SPACES_*)
+├── V7__schedule_ranges_and_exceptions.sql    varios tramos por día y excepciones por fecha
+└── V8__create_schedule_permissions.sql       permisos de horarios (SCHEDULES_*)
 ```
 
-La siguiente migración será `V6__...sql`.
+La siguiente migración será `V9__...sql`.
 
 `V1__create_initial_schema.sql` tiene que llevar el `CREATE` del esquema inicial antes del primer arranque con Flyway. Si la API arranca con ese archivo vacío, Flyway lo marca como aplicado. El SQL ya no puede entrar en `V1`: iría en `V2__...sql`.
 
@@ -322,6 +325,17 @@ Prefijo `/api/v1`. Salvo los públicos, todos los endpoints exigen `Authorizatio
 | PUT | `/companies/{companyId}/parkings/{parkingId}` | Permiso `PARKINGS_UPDATE` (empresa activa) |
 | POST | `/companies/{companyId}/parkings/{parkingId}/deactivate` | Permiso `PARKINGS_CHANGE_STATUS` |
 | POST | `/companies/{companyId}/parkings/{parkingId}/activate` | Permiso `PARKINGS_CHANGE_STATUS` (empresa activa) |
+| POST | `/companies/{companyId}/parkings/{parkingId}/spaces` | Permiso `SPACES_CREATE` (empresa y estacionamiento activos) |
+| GET | `/companies/{companyId}/parkings/{parkingId}/spaces` | Permiso `SPACES_VIEW`; filtros opcionales `?status=AVAILABLE\|MAINTENANCE\|INACTIVE` y `?spaceType=CAR\|MOTORCYCLE\|SUV\|BICYCLE` |
+| GET | `/companies/{companyId}/parkings/{parkingId}/spaces/{spaceId}` | Permiso `SPACES_VIEW` |
+| PUT | `/companies/{companyId}/parkings/{parkingId}/spaces/{spaceId}` | Permiso `SPACES_UPDATE` (empresa activa); no cambia el estado |
+| PATCH | `/companies/{companyId}/parkings/{parkingId}/spaces/{spaceId}/status` | Permiso `SPACES_CHANGE_STATUS`; cuerpo `{ "status": "MAINTENANCE" }` |
+| GET | `/companies/{companyId}/parkings/{parkingId}/schedule` | Permiso `SCHEDULES_VIEW`: horario semanal (siete días) |
+| PUT | `/companies/{companyId}/parkings/{parkingId}/schedule` | Permiso `SCHEDULES_UPDATE` (empresa activa): reemplaza la semana completa |
+| GET | `/companies/{companyId}/parkings/{parkingId}/schedule/exceptions` | Permiso `SCHEDULES_VIEW`; filtros opcionales `?from=YYYY-MM-DD&to=YYYY-MM-DD` |
+| PUT | `/companies/{companyId}/parkings/{parkingId}/schedule/exceptions/{date}` | Permiso `SCHEDULES_UPDATE` (empresa activa): crea o reemplaza la excepción de esa fecha |
+| DELETE | `/companies/{companyId}/parkings/{parkingId}/schedule/exceptions/{date}` | Permiso `SCHEDULES_UPDATE` (empresa activa): 204, o 404 si no había excepción |
+| GET | `/companies/{companyId}/parkings/{parkingId}/schedule/operating?from=...&to=...` | Permiso `SCHEDULES_VIEW`: ¿opera de forma continua en el intervalo? |
 
 El login devuelve un access token de 15 minutos y un refresh token de 14 días, que se guarda hasheado y se puede revocar.
 
@@ -338,15 +352,57 @@ docker exec -it parking-postgres psql -U parking_user -d parking_db \
 
 Los roles (`OWNER`, `ADMIN`, `EMPLOYEE`) y lo que puede hacer cada uno viven en la base (`roles`, `permissions`, `role_permissions`), no en el código. Cambiar un permiso es un `INSERT` o `DELETE` en `role_permissions` y se aplica sin reiniciar.
 
-| Rol | Permisos de miembros | Permisos de estacionamientos |
-| --- | --- | --- |
-| `ADMIN` | `MEMBERS_VIEW`, `MEMBERS_ADD`, `MEMBERS_CHANGE_ROLE`, `MEMBERS_REMOVE` | `PARKINGS_VIEW`, `PARKINGS_CREATE`, `PARKINGS_UPDATE`, `PARKINGS_CHANGE_STATUS` |
-| `OWNER` | Ninguno por defecto | Ninguno por defecto |
-| `EMPLOYEE` | Ninguno | `PARKINGS_VIEW` |
+| Rol | Permisos de miembros | Permisos de estacionamientos | Permisos de espacios | Permisos de horarios |
+| --- | --- | --- | --- | --- |
+| `ADMIN` | `MEMBERS_VIEW`, `MEMBERS_ADD`, `MEMBERS_CHANGE_ROLE`, `MEMBERS_REMOVE` | `PARKINGS_VIEW`, `PARKINGS_CREATE`, `PARKINGS_UPDATE`, `PARKINGS_CHANGE_STATUS` | `SPACES_VIEW`, `SPACES_CREATE`, `SPACES_UPDATE`, `SPACES_CHANGE_STATUS` | `SCHEDULES_VIEW`, `SCHEDULES_UPDATE` |
+| `OWNER` | Ninguno por defecto | Ninguno por defecto | Ninguno por defecto | Ninguno por defecto |
+| `EMPLOYEE` | Ninguno | `PARKINGS_VIEW` | `SPACES_VIEW` | `SCHEDULES_VIEW` |
 
 - Los roles privilegiados (`OWNER`) solo los gestiona quien tenga `MEMBERS_MANAGE_PRIVILEGED`; hoy nadie lo tiene salvo el owner de plataforma, que no necesita permisos.
 - Nadie puede modificar ni retirar su propia membresía (403).
 - Un usuario puede pertenecer a varias empresas con roles distintos.
+
+### Espacios (`parking_spaces`)
+
+- **Unicidad:** el `code` es único dentro de cada estacionamiento (`UNIQUE (parking_id, code)`). El código se guarda sin espacios en los extremos y en mayúsculas, así que `a-01` y ` A-01 ` son el mismo código. El mismo código puede repetirse en otro estacionamiento. Duplicado: 409.
+- **Validaciones:** `spaceType` obligatorio (`CAR`, `MOTORCYCLE`, `SUV`, `BICYCLE`); al menos una tarifa (`hourlyRate` o `dailyRate`), sin negativos y con hasta 2 decimales.
+- **Estado administrativo (`status`):** `AVAILABLE`, `MAINTENANCE` o `INACTIVE`. Lo decide el administrador y se cambia solo con `PATCH .../status`; el `PUT` nunca lo modifica. `AVAILABLE` significa "habilitada para recibir reservas", no "libre ahora".
+- **Disponibilidad:** no es un campo del espacio. Se calculará a partir de `reservations` (`PENDING` y `CONFIRMED` que se solapen con el rango pedido) y solo para plazas `AVAILABLE`. Ese cálculo llega con el módulo de reservas; el estado de la plaza nunca lo sustituye.
+- Los espacios no se borran: se ponen en `INACTIVE` para conservar el historial de reservas.
+
+### Horarios (`parking_schedules` y `parking_schedule_exceptions`)
+
+**Convenciones**
+
+- **`dayOfWeek`:** ISO, de `1` (lunes) a `7` (domingo), igual que `java.time.DayOfWeek`.
+- **Tramo:** `opensAt`, `closesAt` y `closesNextDay`, en formato `HH:mm` y en la **hora local del estacionamiento** (su `timezone`). Abre en `opensAt` y cierra en `closesAt`.
+  - `closesNextDay = false`: `opensAt < closesAt`.
+  - `closesNextDay = true`: el cierre cae al día siguiente y `closesAt <= opensAt`. `22:00 -> 04:00` es nocturno; `00:00 -> 00:00` equivale a 24 horas.
+- **Un tramo pertenece al día en que abre.** El tramo del viernes `22:00 -> 04:00` termina el sábado, pero es del viernes.
+- **Varios tramos por día** (turno partido): `08:00-12:00` y `14:00-20:00` son dos tramos del mismo día. Los tramos no pueden solaparse, contando el desborde nocturno al día siguiente y la vuelta domingo a lunes; que solo se toquen (`08-12` y `12-20`) está permitido.
+- **`closed`:** marca un día cerrado de forma explícita, sin tramos. Un día abierto necesita al menos un tramo.
+- **Día que no se envía:** queda cerrado. El `PUT` reemplaza la semana completa.
+- **Sin ningún horario** (`configured = false`): el estacionamiento no opera, motivo `SCHEDULE_NOT_CONFIGURED`.
+
+**Excepciones por fecha** (feriados y cierres puntuales)
+
+- `PUT .../schedule/exceptions/2026-12-24` con `{ "closed": true, "reason": "Nochebuena" }` cierra esa fecha; con `{ "closed": false, "ranges": [...] }` le da un horario propio.
+- La excepción **reemplaza los tramos que abren ese día**. No altera lo que arrastra el día anterior: para cortar el tramo nocturno del viernes que termina el sábado, la excepción va en el viernes.
+- Es idempotente, y `DELETE` la elimina para que ese día vuelva a regirse por el horario semanal.
+
+**¿Opera en el intervalo?**
+
+`GET .../schedule/operating?from=2026-12-24T08:00:00-05:00&to=2026-12-24T12:00:00-05:00` (los instantes llevan offset o `Z`; un `+` en la URL va como `%2B`). El intervalo es `[from, to)` y no puede pasar de 31 días.
+
+```json
+{ "operating": false, "reason": "OUTSIDE_HOURS", "timezone": "America/Lima",
+  "from": "2026-12-24T13:00:00Z", "to": "2026-12-24T17:00:00Z" }
+```
+
+- **Opera** solo si el intervalo completo cae dentro de horas abiertas, de forma continua. `from` puede ser la hora de apertura y `to` la de cierre. Un intervalo que cruza el hueco entre dos tramos no opera; tramos pegados o un nocturno que enlaza con el tramo del día siguiente cuentan como continuos.
+- **Zona horaria:** los instantes se convierten a la zona del estacionamiento, así que el mismo intervalo da respuestas distintas según la cochera (13:00Z a 15:00Z son 08:00 a 10:00 en Lima y 14:00 a 16:00 en Madrid). Los cambios de hora (DST) se respetan.
+- **Motivos** (`reason`, `null` si opera): `PARKING_INACTIVE`, `SCHEDULE_NOT_CONFIGURED`, `CLOSED_BY_EXCEPTION`, `CLOSED_DAY` y `OUTSIDE_HOURS`.
+- Esta consulta solo responde por el horario. No mira el estado de las plazas ni las reservas.
 
 ## 9. Pruebas
 
