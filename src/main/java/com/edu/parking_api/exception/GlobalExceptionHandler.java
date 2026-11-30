@@ -3,6 +3,7 @@ package com.edu.parking_api.exception;
 import com.edu.parking_api.auth.domain.exception.AuthenticationFailedException;
 import com.edu.parking_api.auth.domain.exception.PermissionDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -73,6 +74,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
         return error(HttpStatus.CONFLICT, "La operación entra en conflicto con datos ya existentes");
+    }
+
+    // Dos operaciones simultáneas sobre el mismo registro (por ejemplo, dos cambios de estado de una reserva):
+    // gana la primera y la otra recibe este conflicto para releer y reintentar.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        return error(HttpStatus.CONFLICT, "El recurso fue modificado por otra operación. Vuelva a consultarlo e intente de nuevo");
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {

@@ -12,6 +12,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -49,16 +51,21 @@ public class ParkingSpaceRepositoryAdapter implements ParkingSpaceRepository {
     }
 
     @Override
+    public List<ParkingSpace> findAllById(Collection<UUID> ids) {
+        return spaceJpaRepository.findAllById(ids).stream().map(ParkingSpacePersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<ParkingSpace> findAllByParkingId(UUID parkingId, SpaceStatus status, SpaceType spaceType) {
+        return spaceJpaRepository.findAll(filterOf(parkingId, status, spaceType), BY_CODE).stream()
+                .map(ParkingSpacePersistenceMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public PageResult<ParkingSpace> findByParkingId(
             UUID parkingId, SpaceStatus status, SpaceType spaceType, int page, int size) {
-        Specification<ParkingSpaceJpaEntity> filter =
-                (root, query, cb) -> cb.equal(root.get("parkingId"), parkingId);
-        if (status != null) {
-            filter = filter.and((root, query, cb) -> cb.equal(root.get("status"), status.name()));
-        }
-        if (spaceType != null) {
-            filter = filter.and((root, query, cb) -> cb.equal(root.get("spaceType"), spaceType.name()));
-        }
+        Specification<ParkingSpaceJpaEntity> filter = filterOf(parkingId, status, spaceType);
 
         Pageable pageable = PageRequest.of(page, size, BY_CODE);
         Page<ParkingSpaceJpaEntity> result = spaceJpaRepository.findAll(filter, pageable);
@@ -69,5 +76,18 @@ public class ParkingSpaceRepositoryAdapter implements ParkingSpaceRepository {
                 size,
                 result.getTotalElements()
         );
+    }
+
+    private static Specification<ParkingSpaceJpaEntity> filterOf(
+            UUID parkingId, SpaceStatus status, SpaceType spaceType) {
+        Specification<ParkingSpaceJpaEntity> filter =
+                (root, query, cb) -> cb.equal(root.get("parkingId"), parkingId);
+        if (status != null) {
+            filter = filter.and((root, query, cb) -> cb.equal(root.get("status"), status.name()));
+        }
+        if (spaceType != null) {
+            filter = filter.and((root, query, cb) -> cb.equal(root.get("spaceType"), spaceType.name()));
+        }
+        return filter;
     }
 }

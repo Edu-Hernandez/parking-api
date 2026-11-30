@@ -5,6 +5,8 @@ import com.edu.parking_api.spaces.domain.model.ParkingSpace;
 import com.edu.parking_api.spaces.domain.model.SpaceStatus;
 import com.edu.parking_api.spaces.domain.model.SpaceType;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +21,13 @@ public interface ParkingSpaceRepository {
     boolean existsByParkingIdAndCode(UUID parkingId, String code);
 
     boolean existsByParkingIdAndCodeAndIdNot(UUID parkingId, String code, UUID id);
+
+    // Lectura en lote, sin ámbito de estacionamiento: para completar listados de reservas con el código de la plaza.
+    List<ParkingSpace> findAllById(Collection<UUID> ids);
+
+    // Sin paginar: un estacionamiento tiene un número acotado de plazas. status y spaceType null no filtran.
+    // Orden: por código ascendente.
+    List<ParkingSpace> findAllByParkingId(UUID parkingId, SpaceStatus status, SpaceType spaceType);
 
     // status y spaceType null no filtran. Orden: por código ascendente.
     PageResult<ParkingSpace> findByParkingId(
