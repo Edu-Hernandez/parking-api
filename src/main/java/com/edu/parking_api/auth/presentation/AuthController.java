@@ -68,7 +68,8 @@ public class AuthController {
                 user.getId(),
                 user.getEmail(),
                 user.getFirstName(),
-                user.getLastName()
+                user.getLastName(),
+                user.isPlatformOwner()
         ));
     }
 

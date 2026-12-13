@@ -1,9 +1,11 @@
 package com.edu.parking_api.members.infrastructure.persistence;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,6 +35,19 @@ public interface PermissionJpaRepository extends JpaRepository<PermissionJpaEnti
             ORDER BY p.code
             """, nativeQuery = true)
     List<RolePermissionCode> findAllRolePermissionCodes();
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "DELETE FROM role_permissions WHERE role_id = :roleId", nativeQuery = true)
+    void deleteAllByRoleId(@Param("roleId") UUID roleId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            INSERT INTO role_permissions (role_id, permission_id)
+            SELECT CAST(:roleId AS uuid), p.id
+            FROM permissions p
+            WHERE p.id IN (:permissionIds)
+            """, nativeQuery = true)
+    void insertForRole(@Param("roleId") UUID roleId, @Param("permissionIds") Collection<UUID> permissionIds);
 
     interface RolePermissionCode {
         UUID getRoleId();
