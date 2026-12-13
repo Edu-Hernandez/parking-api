@@ -84,7 +84,7 @@ public class SaveParkingLayoutUseCase {
     private static Set<UUID> extractAndValidateSpaceIds(JsonNode elements) {
         Set<UUID> seen = new HashSet<>();
         for (JsonNode element : elements) {
-            if (!"parking-space".equals(element.path("kind").asText(""))) {
+            if (!"parking-space".equals(element.path("kind").asString(""))) {
                 continue;
             }
             JsonNode spaceIdNode = element.get("spaceId");
@@ -96,9 +96,9 @@ public class SaveParkingLayoutUseCase {
             }
             UUID spaceId;
             try {
-                spaceId = UUID.fromString(spaceIdNode.asText());
+                spaceId = UUID.fromString(spaceIdNode.asString());
             } catch (IllegalArgumentException ex) {
-                throw new InvalidInputException("El spaceId '" + spaceIdNode.asText() + "' no es un UUID válido");
+                throw new InvalidInputException("El spaceId '" + spaceIdNode.asString() + "' no es un UUID válido");
             }
             if (!seen.add(spaceId)) {
                 throw new InvalidInputException(
