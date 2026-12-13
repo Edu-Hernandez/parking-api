@@ -103,7 +103,7 @@ public class CompanyMemberController {
         return ResponseEntity.noContent().build();
     }
 
-    // Cuenta nueva para el cliente de una empresa, solo para el owner de la plataforma.
+    // Cuenta nueva para un integrante de la empresa. Requiere MEMBERS_ADD (y MEMBERS_MANAGE_PRIVILEGED para roles privilegiados).
     @PostMapping("/users")
     public ResponseEntity<MemberResponse> createUser(
             @CurrentUser AuthenticatedUser actor,
