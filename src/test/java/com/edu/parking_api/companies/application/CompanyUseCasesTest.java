@@ -9,8 +9,10 @@ import com.edu.parking_api.companies.application.dto.UpdateCompanyCommand;
 import com.edu.parking_api.companies.domain.exception.CompanyNotFoundException;
 import com.edu.parking_api.companies.domain.exception.DuplicateTaxIdException;
 import com.edu.parking_api.companies.domain.model.Company;
+import com.edu.parking_api.companies.domain.model.CompanyPermissions;
 import com.edu.parking_api.companies.domain.model.CompanyStatus;
 import com.edu.parking_api.companies.domain.repository.CompanyRepository;
+import com.edu.parking_api.members.application.CompanyPermissionGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +31,7 @@ class CompanyUseCasesTest {
 
     private CompanyRepository companyRepository;
     private PlatformOwnerGuard guard;
+    private CompanyPermissionGuard permissionGuard;
 
     private CreateCompanyUseCase create;
     private UpdateCompanyUseCase update;
@@ -40,13 +43,14 @@ class CompanyUseCasesTest {
     void setUp() {
         companyRepository = mock(CompanyRepository.class);
         guard = mock(PlatformOwnerGuard.class);
+        permissionGuard = mock(CompanyPermissionGuard.class);
         when(companyRepository.save(any(Company.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         create = new CreateCompanyUseCase(companyRepository, guard);
         CompanyLookup companyLookup = new CompanyLookup(companyRepository);
         update = new UpdateCompanyUseCase(companyRepository, companyLookup, guard);
         deactivate = new DeactivateCompanyUseCase(companyRepository, companyLookup, guard);
-        get = new GetCompanyUseCase(companyLookup, guard);
+        get = new GetCompanyUseCase(companyLookup, permissionGuard);
         list = new ListCompaniesUseCase(companyRepository, guard);
     }
 
@@ -61,7 +65,6 @@ class CompanyUseCasesTest {
         assertThrows(PermissionDeniedException.class,
                 () -> update.execute(actorId, new UpdateCompanyCommand(companyId, "Cocheras SA", null, null, null)));
         assertThrows(PermissionDeniedException.class, () -> deactivate.execute(actorId, companyId));
-        assertThrows(PermissionDeniedException.class, () -> get.execute(actorId, companyId));
         assertThrows(PermissionDeniedException.class, () -> list.execute(actorId, null, 0, 20));
 
         verifyNoInteractions(companyRepository);
@@ -159,6 +162,16 @@ class CompanyUseCasesTest {
         UUID unknown = UUID.randomUUID();
         when(companyRepository.findById(unknown)).thenReturn(Optional.empty());
         assertThrows(CompanyNotFoundException.class, () -> get.execute(actorId, unknown));
+    }
+
+    @Test
+    void getRequiresCompanyViewPermissionBeforeTouchingTheRepository() {
+        doThrow(new PermissionDeniedException())
+                .when(permissionGuard).require(actorId, companyId, CompanyPermissions.VIEW);
+
+        assertThrows(PermissionDeniedException.class, () -> get.execute(actorId, companyId));
+
+        verifyNoInteractions(companyRepository);
     }
 
     @Test
