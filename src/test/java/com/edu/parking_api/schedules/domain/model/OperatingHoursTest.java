@@ -43,9 +43,20 @@ class OperatingHoursTest {
     }
 
     @Test
-    void intervalCrossingTheGapBetweenRangesDoesNotOperate() {
-        assertNotOperates(splitWeek(), "2026-12-24T11:00", "2026-12-24T15:00", NotOperatingReason.OUTSIDE_HOURS);
+    void intervalCrossingTheGapBetweenRangesOperatesWhenEndpointsAreWithinHours() {
+        assertOperates(splitWeek(), "2026-12-24T11:00", "2026-12-24T15:00");
         assertNotOperates(splitWeek(), "2026-12-24T12:30", "2026-12-24T13:30", NotOperatingReason.OUTSIDE_HOURS);
+    }
+
+    @Test
+    void overnightStayAllowedWhenEntryAndExitAreWithinOperatingHours() {
+        WeeklySchedule weekly = week(
+                DaySchedule.open(DayOfWeek.TUESDAY, List.of(range(6, 23))),
+                DaySchedule.open(DayOfWeek.WEDNESDAY, List.of(range(6, 23))));
+
+        assertOperates(weekly, "2026-12-15T22:33", "2026-12-16T08:33");
+        assertNotOperates(weekly, "2026-12-15T23:30", "2026-12-16T08:33", NotOperatingReason.OUTSIDE_HOURS);
+        assertNotOperates(weekly, "2026-12-15T22:33", "2026-12-16T05:30", NotOperatingReason.OUTSIDE_HOURS);
     }
 
     @Test
@@ -102,7 +113,8 @@ class OperatingHoursTest {
                 DaySchedule.open(DayOfWeek.MONDAY, List.of(range(8, 12))));
 
         assertOperates(weekly, "2026-12-27T23:00", "2026-12-28T01:00");
-        assertNotOperates(weekly, "2026-12-27T23:00", "2026-12-28T09:00", NotOperatingReason.OUTSIDE_HOURS);
+        assertOperates(weekly, "2026-12-27T23:00", "2026-12-28T09:00");
+        assertNotOperates(weekly, "2026-12-27T23:00", "2026-12-28T05:00", NotOperatingReason.OUTSIDE_HOURS);
     }
 
     @Test

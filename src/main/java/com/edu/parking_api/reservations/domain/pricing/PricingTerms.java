@@ -35,6 +35,12 @@ public record PricingTerms(
         if (type == ReservationType.HOURLY && hourlyRate == null) {
             throw new InvalidInputException("El espacio no tiene tarifa por hora");
         }
+        if (type == ReservationType.OVERNIGHT && nightPackage == null) {
+            throw new InvalidInputException("El estacionamiento no tiene tarifa nocturna configurada");
+        }
+        if (type == ReservationType.OVERNIGHT && hourlyRate == null) {
+            throw new InvalidInputException("El espacio no tiene tarifa por hora para horas adicionales");
+        }
         if (type == ReservationType.DAILY && dailyRate == null) {
             throw new InvalidInputException("El espacio no tiene tarifa por día");
         }

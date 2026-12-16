@@ -221,7 +221,8 @@ migration/
 ├── V9__parking_pricing.sql                   moneda y paquete nocturno por estacionamiento
 ├── V10__customers_and_vehicle_owners.sql     clientes de mostrador y dueño del vehículo (usuario o cliente)
 ├── V11__reservation_lifecycle_and_payment.sql  cliente de la reserva, IN_PROGRESS, pago, tarifas congeladas y bloqueo optimista
-└── V12__create_customer_and_reservation_permissions.sql  permisos CUSTOMERS_* y RESERVATIONS_*
+├── V12__create_customer_and_reservation_permissions.sql  permisos CUSTOMERS_* y RESERVATIONS_*
+└── V13__create_company_view_permission.sql   permiso COMPANY_VIEW (consultar los datos de la propia empresa)
 ```
 
 La siguiente migración será `V13__...sql`.
@@ -314,15 +315,18 @@ Prefijo `/api/v1`. Salvo los públicos, todos los endpoints exigen `Authorizatio
 | GET | `/auth/me` | Usuario autenticado |
 | GET | `/auth/me/companies` | Usuario autenticado: sus empresas, rol y permisos |
 | GET | `/roles` | Usuario autenticado: roles y sus permisos |
+| GET | `/permissions` | Owner de plataforma: catálogo de permisos asignables |
+| PUT | `/roles/{roleId}/permissions` | Owner de plataforma: reemplaza los permisos del rol, cuerpo `{ "permissions": ["PARKINGS_VIEW"] }`; aplica a todas las empresas |
 | POST | `/companies` | Owner de plataforma |
-| GET | `/companies`, `/companies/{id}` | Owner de plataforma |
+| GET | `/companies` | Owner de plataforma |
+| GET | `/companies/{id}` | Owner de plataforma, o permiso `COMPANY_VIEW` en esa empresa |
 | PUT | `/companies/{id}` | Owner de plataforma |
 | POST | `/companies/{id}/deactivate` | Owner de plataforma |
 | GET | `/companies/{companyId}/members` | Permiso `MEMBERS_VIEW` |
 | POST | `/companies/{companyId}/members` | Permiso `MEMBERS_ADD` |
 | PATCH | `/companies/{companyId}/members/{userId}` | Permiso `MEMBERS_CHANGE_ROLE` |
 | DELETE | `/companies/{companyId}/members/{userId}` | Permiso `MEMBERS_REMOVE` |
-| POST | `/companies/{companyId}/users` | Owner de plataforma: crea el usuario y lo asigna a la empresa en una transacción |
+| POST | `/companies/{companyId}/users` | Permiso `MEMBERS_ADD` (roles privilegiados, además `MEMBERS_MANAGE_PRIVILEGED`): crea la cuenta y la asigna a la empresa en una transacción |
 | POST | `/companies/{companyId}/parkings` | Permiso `PARKINGS_CREATE` (empresa activa) |
 | GET | `/companies/{companyId}/parkings` | Permiso `PARKINGS_VIEW`; filtro opcional `?status=ACTIVE\|INACTIVE` |
 | GET | `/companies/{companyId}/parkings/{parkingId}` | Permiso `PARKINGS_VIEW` |
@@ -371,7 +375,7 @@ docker exec -it parking-postgres psql -U parking_user -d parking_db \
 
 ### Roles y permisos de empresa
 
-Los roles (`OWNER`, `ADMIN`, `EMPLOYEE`) y lo que puede hacer cada uno viven en la base (`roles`, `permissions`, `role_permissions`), no en el código. Cambiar un permiso es un `INSERT` o `DELETE` en `role_permissions` y se aplica sin reiniciar.
+Los roles (`OWNER`, `ADMIN`, `EMPLOYEE`) y lo que puede hacer cada uno viven en la base (`roles`, `permissions`, `role_permissions`), no en el código. Cambiar un permiso es un `INSERT` o `DELETE` en `role_permissions`, o `PUT /roles/{roleId}/permissions` (solo el owner de plataforma, es lo que usa la pantalla "Roles y permisos"), y se aplica sin reiniciar. El catálogo de permisos lo definen las migraciones, porque cada código lo comprueba el código de la API.
 
 | Rol | Permisos de miembros | Permisos de estacionamientos | Permisos de espacios | Permisos de horarios |
 | --- | --- | --- | --- | --- |

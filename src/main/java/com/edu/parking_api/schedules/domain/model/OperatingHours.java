@@ -59,18 +59,31 @@ public final class OperatingHours {
 
         List<Window> merged = merge(windows(zone, weekly, exceptions, from, to));
 
-        // Primer instante sin cobertura: el propio inicio, o el fin de la ventana que lo contiene.
-        Instant firstUncovered = from;
+        // Valida que tanto el ingreso (from) como la salida (to) caigan dentro del horario de atención,
+        // permitiendo que el vehículo permanezca estacionado durante las horas en que la cochera cierra (pernocta).
+        boolean startCovered = false;
         for (Window window : merged) {
             if (!window.start().isAfter(from) && window.end().isAfter(from)) {
-                if (!window.end().isBefore(to)) {
-                    return OperatingResult.open();
-                }
-                firstUncovered = window.end();
+                startCovered = true;
                 break;
             }
         }
-        return OperatingResult.closed(reasonAt(zone, weekly, exceptions, firstUncovered));
+        if (!startCovered) {
+            return OperatingResult.closed(reasonAt(zone, weekly, exceptions, from));
+        }
+
+        boolean endCovered = false;
+        for (Window window : merged) {
+            if (!window.start().isAfter(to) && !window.end().isBefore(to)) {
+                endCovered = true;
+                break;
+            }
+        }
+        if (!endCovered) {
+            return OperatingResult.closed(reasonAt(zone, weekly, exceptions, to));
+        }
+
+        return OperatingResult.open();
     }
 
     private record Window(Instant start, Instant end) {}

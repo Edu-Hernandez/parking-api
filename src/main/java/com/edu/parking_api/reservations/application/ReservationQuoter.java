@@ -89,8 +89,8 @@ public class ReservationQuoter {
                 type,
                 space.getHourlyRate(),
                 space.getDailyRate(),
-                // El paquete nocturno solo aplica a la tarifa por hora.
-                type == ReservationType.HOURLY ? parking.getPricing().nightPackage() : null,
+                // El paquete nocturno solo aplica cuando se elige explícitamente la modalidad OVERNIGHT.
+                type == ReservationType.OVERNIGHT ? parking.getPricing().nightPackage() : null,
                 ZoneId.of(parking.getTimezone())
         );
         return new ReservationQuote(
