@@ -57,13 +57,19 @@ public final class PricingPolicy {
         }
 
         BigDecimal total = switch (terms.type()) {
-            case HOURLY -> hourlyTotal(terms, start, stay);
+            case HOURLY -> hourlyTotal(terms, stay);
+            case OVERNIGHT -> overnightTotal(terms, start, stay);
             case DAILY -> terms.dailyRate().multiply(BigDecimal.valueOf(ceilDiv(stay.toNanos(), NANOS_PER_DAY)));
         };
         return total.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal hourlyTotal(PricingTerms terms, Instant start, Duration stay) {
+    private static BigDecimal hourlyTotal(PricingTerms terms, Duration stay) {
+        long blocks = ceilDiv(stay.toNanos(), NANOS_PER_HOUR);
+        return terms.hourlyRate().multiply(BigDecimal.valueOf(blocks));
+    }
+
+    private static BigDecimal overnightTotal(PricingTerms terms, Instant start, Duration stay) {
         BigDecimal hourlyRate = terms.hourlyRate();
         NightPackage nightPackage = terms.nightPackage();
         long blocks = ceilDiv(stay.toNanos(), NANOS_PER_HOUR);
@@ -73,7 +79,7 @@ public final class PricingPolicy {
         for (long block = 0; block < blocks; block++) {
             Instant blockStart = start.plus(Duration.ofHours(block));
             LocalDateTime local = blockStart.atZone(terms.zone()).toLocalDateTime();
-            Optional<LocalDate> night = nightPackage == null ? Optional.empty() : nightPackage.windowStartDate(local);
+            Optional<LocalDate> night = nightPackage.windowStartDate(local);
             if (night.isPresent()) {
                 nightBlocksByNight.merge(night.get(), 1L, Long::sum);
             } else {
@@ -81,14 +87,10 @@ public final class PricingPolicy {
             }
         }
 
-        BigDecimal total = hourlyRate.multiply(BigDecimal.valueOf(regularBlocks));
-        if (nightPackage != null) {
-            for (long nightBlocks : nightBlocksByNight.values()) {
-                BigDecimal byTheHour = hourlyRate.multiply(BigDecimal.valueOf(nightBlocks));
-                total = total.add(byTheHour.min(nightPackage.rate()));
-            }
-        }
-        return total;
+        long nights = Math.max(1L, nightBlocksByNight.size());
+        BigDecimal nightsCost = nightPackage.rate().multiply(BigDecimal.valueOf(nights));
+        BigDecimal extraHoursCost = hourlyRate.multiply(BigDecimal.valueOf(regularBlocks));
+        return nightsCost.add(extraHoursCost);
     }
 
     private static long ceilDiv(long dividend, long divisor) {

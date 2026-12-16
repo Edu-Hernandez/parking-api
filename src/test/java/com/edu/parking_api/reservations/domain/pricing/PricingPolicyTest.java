@@ -51,11 +51,19 @@ class PricingPolicyTest {
         assertEquals(money("6.00"), total);
     }
 
-    // ---- Por hora, con paquete nocturno ----
+    // ---- Por noche (OVERNIGHT): tarifa nocturna + horas extra fuera de la ventana ----
+
+    @Test
+    void hourlyAtNightAlwaysBillsByTheHour() {
+        PricingTerms terms = hourly("5.00", NIGHT, LIMA);
+
+        // 20:11 a 22:11 en modalidad HOURLY: 2 horas x 5.00 = 10.00 (no aplica paquete nocturno).
+        assertEquals(money("10.00"), PricingPolicy.total(terms, lima("2026-06-01T20:11"), lima("2026-06-01T22:11")));
+    }
 
     @Test
     void aFullNightIsChargedAsThePackage() {
-        PricingTerms terms = hourly("2.00", NIGHT, LIMA);
+        PricingTerms terms = overnight("2.00", NIGHT, LIMA);
 
         // Dejo el auto a las 20:00 y lo retiro a las 08:00: 5.00.
         assertEquals(money("5.00"), PricingPolicy.total(terms, lima("2026-06-01T20:00"), lima("2026-06-02T08:00")));
@@ -63,7 +71,7 @@ class PricingPolicyTest {
 
     @Test
     void afterThePackageEndsTheHourlyRateApplies() {
-        PricingTerms terms = hourly("2.00", NIGHT, LIMA);
+        PricingTerms terms = overnight("2.00", NIGHT, LIMA);
 
         // Hasta las 10:00: paquete 5.00 más dos horas (08:00 y 09:00) a 2.00.
         assertEquals(money("9.00"), PricingPolicy.total(terms, lima("2026-06-01T20:00"), lima("2026-06-02T10:00")));
@@ -71,7 +79,7 @@ class PricingPolicyTest {
 
     @Test
     void hoursBeforeThePackageStartsAreBilledByTheHour() {
-        PricingTerms terms = hourly("2.00", NIGHT, LIMA);
+        PricingTerms terms = overnight("2.00", NIGHT, LIMA);
 
         // 19:00 a 08:00: una hora normal (19:00) más el paquete.
         assertEquals(money("7.00"), PricingPolicy.total(terms, lima("2026-06-01T19:00"), lima("2026-06-02T08:00")));
@@ -86,18 +94,16 @@ class PricingPolicyTest {
     }
 
     @Test
-    void ifTheHourlyPriceIsCheaperThanThePackageItIsBilledByTheHour() {
-        PricingTerms terms = hourly("2.00", NIGHT, LIMA);
+    void overnightChargesTheNightRateForTheWindow() {
+        PricingTerms terms = overnight("2.00", NIGHT, LIMA);
 
-        // Dos horas nocturnas: 4.00 es menos que 5.00.
-        assertEquals(money("4.00"), PricingPolicy.total(terms, lima("2026-06-01T21:00"), lima("2026-06-01T23:00")));
-        // Cuatro horas nocturnas cruzando la medianoche: 8.00 supera 5.00 y se cobra el paquete.
+        // Cuatro horas nocturnas cruzando la medianoche: se cobra la tarifa nocturna (5.00).
         assertEquals(money("5.00"), PricingPolicy.total(terms, lima("2026-06-01T21:00"), lima("2026-06-02T01:00")));
     }
 
     @Test
     void eachNightIsChargedAsItsOwnPackage() {
-        PricingTerms terms = hourly("2.00", NIGHT, LIMA);
+        PricingTerms terms = overnight("2.00", NIGHT, LIMA);
 
         // Noche 5.00 + día 08:00 a 20:00 (12 horas a 2.00 = 24.00) + noche 5.00.
         assertEquals(money("34.00"), PricingPolicy.total(terms, lima("2026-06-01T20:00"), lima("2026-06-03T08:00")));
@@ -105,7 +111,7 @@ class PricingPolicyTest {
 
     @Test
     void theEarlyMorningBelongsToTheNightThatStartedTheDayBefore() {
-        PricingTerms terms = hourly("2.00", NIGHT, LIMA);
+        PricingTerms terms = overnight("2.00", NIGHT, LIMA);
 
         // Entro 02:00 y salgo 08:00: seis horas de la madrugada, un solo paquete.
         assertEquals(money("5.00"), PricingPolicy.total(terms, lima("2026-06-02T02:00"), lima("2026-06-02T08:00")));
@@ -114,9 +120,9 @@ class PricingPolicyTest {
     @Test
     void aWindowThatDoesNotCrossMidnightWorksToo() {
         NightPackage earlyMorning = new NightPackage(new BigDecimal("3.00"), LocalTime.of(1, 0), LocalTime.of(6, 0));
-        PricingTerms terms = hourly("2.00", earlyMorning, LIMA);
+        PricingTerms terms = overnight("2.00", earlyMorning, LIMA);
 
-        // 00:00 a 07:00: hora 00:00 normal (2.00), 01:00 a 05:00 en ventana (5 horas = 10.00, tope 3.00), 06:00 normal (2.00).
+        // 00:00 a 07:00: hora 00:00 normal (2.00), 01:00 a 05:00 en ventana (3.00), 06:00 normal (2.00).
         assertEquals(money("7.00"), PricingPolicy.total(terms, lima("2026-06-02T00:00"), lima("2026-06-02T07:00")));
     }
 
@@ -132,14 +138,14 @@ class PricingPolicyTest {
         Instant start = lima("2026-06-01T20:00");
         Instant end = lima("2026-06-02T08:00");
 
-        assertEquals(money("5.00"), PricingPolicy.total(hourly("2.00", NIGHT, LIMA), start, end));
+        assertEquals(money("5.00"), PricingPolicy.total(overnight("2.00", NIGHT, LIMA), start, end));
         // Los mismos instantes vistos en UTC (01:00Z a 13:00Z) caen en otra parte del día.
-        assertEquals(money("15.00"), PricingPolicy.total(hourly("2.00", NIGHT, ZoneId.of("UTC")), start, end));
+        assertEquals(money("15.00"), PricingPolicy.total(overnight("2.00", NIGHT, ZoneId.of("UTC")), start, end));
     }
 
     @Test
     void aDaylightSavingChangeInsideTheNightDoesNotBreakTheCount() {
-        PricingTerms terms = hourly("2.00", NIGHT, MADRID);
+        PricingTerms terms = overnight("2.00", NIGHT, MADRID);
 
         // 2026-03-29 en Madrid: a las 02:00 los relojes saltan a las 03:00.
         // 22:00 del sábado a 09:00 del domingo son 10 horas reales: nueve en la noche (paquete 5.00)
@@ -232,6 +238,10 @@ class PricingPolicyTest {
 
     private static PricingTerms hourly(String hourlyRate, NightPackage night, ZoneId zone) {
         return new PricingTerms(ReservationType.HOURLY, new BigDecimal(hourlyRate), null, night, zone);
+    }
+
+    private static PricingTerms overnight(String hourlyRate, NightPackage night, ZoneId zone) {
+        return new PricingTerms(ReservationType.OVERNIGHT, new BigDecimal(hourlyRate), null, night, zone);
     }
 
     /** Tarifa diaria de 30.00 en Lima. */
