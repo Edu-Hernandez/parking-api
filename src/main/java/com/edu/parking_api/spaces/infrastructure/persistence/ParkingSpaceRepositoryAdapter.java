@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -35,6 +36,16 @@ public class ParkingSpaceRepositoryAdapter implements ParkingSpaceRepository {
     }
 
     @Override
+    public List<ParkingSpace> saveAll(List<ParkingSpace> spaces) {
+        List<ParkingSpaceJpaEntity> entities = spaces.stream()
+                .map(ParkingSpacePersistenceMapper::toJpaEntity)
+                .toList();
+        return spaceJpaRepository.saveAll(entities).stream()
+                .map(ParkingSpacePersistenceMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public Optional<ParkingSpace> findByIdAndParkingId(UUID id, UUID parkingId) {
         return spaceJpaRepository.findByIdAndParkingId(id, parkingId)
                 .map(ParkingSpacePersistenceMapper::toDomain);
@@ -43,6 +54,14 @@ public class ParkingSpaceRepositoryAdapter implements ParkingSpaceRepository {
     @Override
     public boolean existsByParkingIdAndCode(UUID parkingId, String code) {
         return spaceJpaRepository.existsByParkingIdAndCode(parkingId, code);
+    }
+
+    @Override
+    public Set<String> findExistingCodesByParkingIdAndCodeIn(UUID parkingId, Collection<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return Set.of();
+        }
+        return spaceJpaRepository.findCodesByParkingIdAndCodeIn(parkingId, codes);
     }
 
     @Override

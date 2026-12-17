@@ -7,6 +7,7 @@ import com.edu.parking_api.companies.application.CompanyLookup;
 import com.edu.parking_api.companies.domain.exception.CompanyNotActiveException;
 import com.edu.parking_api.companies.domain.model.CompanyStatus;
 import com.edu.parking_api.companies.domain.repository.CompanyRepository;
+import com.edu.parking_api.exception.InvalidInputException;
 import com.edu.parking_api.members.application.CompanyPermissionGuard;
 import com.edu.parking_api.parkings.application.ParkingLookup;
 import com.edu.parking_api.parkings.domain.exception.ParkingNotActiveException;
@@ -15,6 +16,7 @@ import com.edu.parking_api.parkings.domain.model.ParkingStatus;
 import com.edu.parking_api.parkings.domain.repository.ParkingRepository;
 import com.edu.parking_api.spaces.application.dto.ChangeSpaceStatusCommand;
 import com.edu.parking_api.spaces.application.dto.CreateSpaceCommand;
+import com.edu.parking_api.spaces.application.dto.CreateSpacesBatchCommand;
 import com.edu.parking_api.spaces.application.dto.UpdateSpaceCommand;
 import com.edu.parking_api.spaces.domain.exception.DuplicateSpaceCodeException;
 import com.edu.parking_api.spaces.domain.exception.ParkingSpaceNotFoundException;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,6 +52,7 @@ class ParkingSpaceUseCasesTest {
     private ParkingSpaceRepository spaceRepository;
 
     private CreateSpaceUseCase create;
+    private CreateSpacesBatchUseCase createBatch;
     private GetSpaceUseCase get;
     private ListSpacesUseCase list;
     private UpdateSpaceUseCase update;
@@ -61,6 +65,8 @@ class ParkingSpaceUseCasesTest {
         parkingRepository = mock(ParkingRepository.class);
         spaceRepository = mock(ParkingSpaceRepository.class);
         when(spaceRepository.save(any(ParkingSpace.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(spaceRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(spaceRepository.findExistingCodesByParkingIdAndCodeIn(any(), any())).thenReturn(Set.of());
         when(companyRepository.findById(companyId))
                 .thenReturn(Optional.of(Fixtures.company(companyId, "Cocheras SA", CompanyStatus.ACTIVE)));
         when(parkingRepository.findByIdAndCompanyId(parkingId, companyId))
@@ -71,6 +77,7 @@ class ParkingSpaceUseCasesTest {
         ParkingSpaceLookup spaceLookup = new ParkingSpaceLookup(spaceRepository);
 
         create = new CreateSpaceUseCase(guard, companyLookup, parkingLookup, spaceRepository);
+        createBatch = new CreateSpacesBatchUseCase(guard, companyLookup, parkingLookup, spaceRepository);
         get = new GetSpaceUseCase(guard, companyLookup, parkingLookup, spaceLookup);
         list = new ListSpacesUseCase(guard, companyLookup, parkingLookup, spaceRepository);
         update = new UpdateSpaceUseCase(guard, companyLookup, parkingLookup, spaceLookup, spaceRepository);
@@ -277,6 +284,61 @@ class ParkingSpaceUseCasesTest {
 
         list.execute(actorId, companyId, parkingId, null, null, 2, 0);
         verify(spaceRepository).findByParkingId(parkingId, null, null, 2, 1);
+    }
+
+    // ---- Alta en lote ----
+
+    @Test
+    void createBatchNormalizesCodesAndSavesAllAtOnce() {
+        CreateSpacesBatchCommand command = new CreateSpacesBatchCommand(companyId, parkingId, List.of(
+                batchItem(" a-01 "),
+                batchItem("a-02")
+        ));
+
+        List<ParkingSpace> created = createBatch.execute(actorId, command);
+
+        assertEquals(2, created.size());
+        assertEquals("A-01", created.get(0).getCode());
+        assertEquals("A-02", created.get(1).getCode());
+        verify(spaceRepository).findExistingCodesByParkingIdAndCodeIn(parkingId, Set.of("A-01", "A-02"));
+        verify(spaceRepository).saveAll(anyList());
+    }
+
+    @Test
+    void createBatchRejectsDuplicateCodesInsideRequest() {
+        CreateSpacesBatchCommand command = new CreateSpacesBatchCommand(companyId, parkingId, List.of(
+                batchItem("a-01"),
+                batchItem(" A-01 ")
+        ));
+
+        assertThrows(DuplicateSpaceCodeException.class, () -> createBatch.execute(actorId, command));
+        verify(spaceRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void createBatchRejectsCodesAlreadyStoredInParking() {
+        when(spaceRepository.findExistingCodesByParkingIdAndCodeIn(parkingId, Set.of("A-01", "A-02")))
+                .thenReturn(Set.of("A-02"));
+
+        CreateSpacesBatchCommand command = new CreateSpacesBatchCommand(companyId, parkingId, List.of(
+                batchItem("A-01"),
+                batchItem("A-02")
+        ));
+
+        assertThrows(DuplicateSpaceCodeException.class, () -> createBatch.execute(actorId, command));
+        verify(spaceRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void createBatchRejectsEmptyList() {
+        CreateSpacesBatchCommand command = new CreateSpacesBatchCommand(companyId, parkingId, List.of());
+
+        assertThrows(InvalidInputException.class, () -> createBatch.execute(actorId, command));
+        verify(spaceRepository, never()).saveAll(anyList());
+    }
+
+    private CreateSpacesBatchCommand.SpaceItem batchItem(String code) {
+        return new CreateSpacesBatchCommand.SpaceItem(code, null, SpaceType.CAR, new BigDecimal("5.00"), null);
     }
 
     private CreateSpaceCommand createCommand(String code) {

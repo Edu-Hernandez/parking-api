@@ -7,4 +7,8 @@ public class DuplicateSpaceCodeException extends BusinessException {
     public DuplicateSpaceCodeException() {
         super("Ya existe un espacio con ese código en el estacionamiento");
     }
+
+    public DuplicateSpaceCodeException(String message) {
+        super(message);
+    }
 }

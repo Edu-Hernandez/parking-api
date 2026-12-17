@@ -5,17 +5,20 @@ import com.edu.parking_api.auth.presentation.CurrentUser;
 import com.edu.parking_api.common.PageResponse;
 import com.edu.parking_api.spaces.application.ChangeSpaceStatusUseCase;
 import com.edu.parking_api.spaces.application.CreateSpaceUseCase;
+import com.edu.parking_api.spaces.application.CreateSpacesBatchUseCase;
 import com.edu.parking_api.spaces.application.GetSpaceUseCase;
 import com.edu.parking_api.spaces.application.ListSpacesUseCase;
 import com.edu.parking_api.spaces.application.UpdateSpaceUseCase;
 import com.edu.parking_api.spaces.application.dto.ChangeSpaceStatusCommand;
 import com.edu.parking_api.spaces.application.dto.CreateSpaceCommand;
+import com.edu.parking_api.spaces.application.dto.CreateSpacesBatchCommand;
 import com.edu.parking_api.spaces.application.dto.UpdateSpaceCommand;
 import com.edu.parking_api.spaces.domain.model.ParkingSpace;
 import com.edu.parking_api.spaces.domain.model.SpaceStatus;
 import com.edu.parking_api.spaces.domain.model.SpaceType;
 import com.edu.parking_api.spaces.presentation.dto.ChangeSpaceStatusRequest;
 import com.edu.parking_api.spaces.presentation.dto.CreateSpaceRequest;
+import com.edu.parking_api.spaces.presentation.dto.CreateSpacesBatchRequest;
 import com.edu.parking_api.spaces.presentation.dto.ParkingSpaceResponse;
 import com.edu.parking_api.spaces.presentation.dto.UpdateSpaceRequest;
 import jakarta.validation.Valid;
@@ -31,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -38,6 +42,7 @@ import java.util.UUID;
 public class ParkingSpaceController {
 
     private final CreateSpaceUseCase createSpaceUseCase;
+    private final CreateSpacesBatchUseCase createSpacesBatchUseCase;
     private final GetSpaceUseCase getSpaceUseCase;
     private final ListSpacesUseCase listSpacesUseCase;
     private final UpdateSpaceUseCase updateSpaceUseCase;
@@ -45,11 +50,13 @@ public class ParkingSpaceController {
 
     public ParkingSpaceController(
             CreateSpaceUseCase createSpaceUseCase,
+            CreateSpacesBatchUseCase createSpacesBatchUseCase,
             GetSpaceUseCase getSpaceUseCase,
             ListSpacesUseCase listSpacesUseCase,
             UpdateSpaceUseCase updateSpaceUseCase,
             ChangeSpaceStatusUseCase changeSpaceStatusUseCase) {
         this.createSpaceUseCase = createSpaceUseCase;
+        this.createSpacesBatchUseCase = createSpacesBatchUseCase;
         this.getSpaceUseCase = getSpaceUseCase;
         this.listSpacesUseCase = listSpacesUseCase;
         this.updateSpaceUseCase = updateSpaceUseCase;
@@ -72,6 +79,29 @@ public class ParkingSpaceController {
                 request.getDailyRate()
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(space));
+    }
+
+    @PostMapping("/batch")
+    public ResponseEntity<List<ParkingSpaceResponse>> createBatch(
+            @CurrentUser AuthenticatedUser actor,
+            @PathVariable UUID companyId,
+            @PathVariable UUID parkingId,
+            @Valid @RequestBody CreateSpacesBatchRequest request) {
+        List<CreateSpacesBatchCommand.SpaceItem> items = request.getSpaces().stream()
+                .map(item -> new CreateSpacesBatchCommand.SpaceItem(
+                        item.getCode(),
+                        item.getDescription(),
+                        item.getSpaceType(),
+                        item.getHourlyRate(),
+                        item.getDailyRate()
+                ))
+                .toList();
+        List<ParkingSpace> created = createSpacesBatchUseCase.execute(
+                actor.id(),
+                new CreateSpacesBatchCommand(companyId, parkingId, items)
+        );
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(created.stream().map(this::toResponse).toList());
     }
 
     @GetMapping
