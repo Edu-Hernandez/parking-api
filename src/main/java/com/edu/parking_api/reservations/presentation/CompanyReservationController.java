@@ -8,6 +8,7 @@ import com.edu.parking_api.reservations.application.CancelCompanyReservationUseC
 import com.edu.parking_api.reservations.application.CheckInReservationUseCase;
 import com.edu.parking_api.reservations.application.CheckOutReservationUseCase;
 import com.edu.parking_api.reservations.application.CreateCounterReservationUseCase;
+import com.edu.parking_api.reservations.application.GetCashSummaryUseCase;
 import com.edu.parking_api.reservations.application.GetCompanyReservationUseCase;
 import com.edu.parking_api.reservations.application.ListCompanyReservationsUseCase;
 import com.edu.parking_api.reservations.application.MarkNoShowUseCase;
@@ -15,6 +16,7 @@ import com.edu.parking_api.reservations.application.RegisterPaymentUseCase;
 import com.edu.parking_api.reservations.application.dto.CounterReservationCommand;
 import com.edu.parking_api.reservations.domain.model.ReservationStatus;
 import com.edu.parking_api.reservations.domain.repository.ReservationFilter;
+import com.edu.parking_api.reservations.presentation.dto.CashSummaryResponse;
 import com.edu.parking_api.reservations.presentation.dto.CounterReservationRequest;
 import com.edu.parking_api.reservations.presentation.dto.PaymentRequest;
 import com.edu.parking_api.reservations.presentation.dto.RegisterPaymentRequest;
@@ -52,6 +54,7 @@ public class CompanyReservationController {
     private final MarkNoShowUseCase markNoShowUseCase;
     private final CancelCompanyReservationUseCase cancelCompanyReservationUseCase;
     private final RegisterPaymentUseCase registerPaymentUseCase;
+    private final GetCashSummaryUseCase getCashSummaryUseCase;
 
     public CompanyReservationController(
             CreateCounterReservationUseCase createCounterReservationUseCase,
@@ -61,7 +64,8 @@ public class CompanyReservationController {
             CheckOutReservationUseCase checkOutReservationUseCase,
             MarkNoShowUseCase markNoShowUseCase,
             CancelCompanyReservationUseCase cancelCompanyReservationUseCase,
-            RegisterPaymentUseCase registerPaymentUseCase) {
+            RegisterPaymentUseCase registerPaymentUseCase,
+            GetCashSummaryUseCase getCashSummaryUseCase) {
         this.createCounterReservationUseCase = createCounterReservationUseCase;
         this.listCompanyReservationsUseCase = listCompanyReservationsUseCase;
         this.getCompanyReservationUseCase = getCompanyReservationUseCase;
@@ -70,6 +74,7 @@ public class CompanyReservationController {
         this.markNoShowUseCase = markNoShowUseCase;
         this.cancelCompanyReservationUseCase = cancelCompanyReservationUseCase;
         this.registerPaymentUseCase = registerPaymentUseCase;
+        this.getCashSummaryUseCase = getCashSummaryUseCase;
     }
 
     @PostMapping
@@ -124,6 +129,23 @@ public class CompanyReservationController {
         return ResponseEntity.ok(PageResponse.from(
                 listCompanyReservationsUseCase.execute(actor.id(), companyId, filter, page, size)
                         .map(ReservationResponse::from)));
+    }
+
+    @GetMapping("/cash-summary")
+    public ResponseEntity<CashSummaryResponse> cashSummary(
+            @CurrentUser AuthenticatedUser actor,
+            @PathVariable UUID companyId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(required = false) UUID parkingId) {
+        var summary = getCashSummaryUseCase.execute(
+                actor.id(),
+                companyId,
+                parkingId,
+                from.toInstant(),
+                to.toInstant()
+        );
+        return ResponseEntity.ok(CashSummaryResponse.from(summary));
     }
 
     @GetMapping("/{reservationId}")
