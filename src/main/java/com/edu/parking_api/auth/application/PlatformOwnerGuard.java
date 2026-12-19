@@ -1,7 +1,6 @@
 package com.edu.parking_api.auth.application;
 
 import com.edu.parking_api.auth.domain.exception.PermissionDeniedException;
-import com.edu.parking_api.users.domain.model.User;
 import com.edu.parking_api.users.domain.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
@@ -22,8 +21,7 @@ public class PlatformOwnerGuard {
 
     public boolean isPlatformOwner(UUID userId) {
         return userRepository.findById(userId)
-                .filter(User::isActive)
-                .filter(User::isPlatformOwner)
+                .filter(user -> user != null && user.isActive() && user.isPlatformOwner())
                 .isPresent();
     }
 
