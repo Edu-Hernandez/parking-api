@@ -79,6 +79,11 @@ public class User {
         return user;
     }
 
+    public void changePassword(String newPasswordHash) {
+        Objects.requireNonNull(newPasswordHash, "passwordHash es obligatorio");
+        this.passwordHash = newPasswordHash;
+    }
+
     public UUID getId() {
         return id;
     }

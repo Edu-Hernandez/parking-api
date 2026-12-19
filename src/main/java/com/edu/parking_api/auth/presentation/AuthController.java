@@ -1,13 +1,16 @@
 package com.edu.parking_api.auth.presentation;
 
+import com.edu.parking_api.auth.application.ChangePasswordUseCase;
 import com.edu.parking_api.auth.application.GetCurrentUserUseCase;
 import com.edu.parking_api.auth.application.LoginUseCase;
 import com.edu.parking_api.auth.application.LogoutUseCase;
 import com.edu.parking_api.auth.application.RefreshUseCase;
 import com.edu.parking_api.auth.application.dto.AuthTokens;
+import com.edu.parking_api.auth.application.dto.ChangePasswordCommand;
 import com.edu.parking_api.auth.application.dto.LoginCommand;
 import com.edu.parking_api.auth.domain.model.AuthenticatedUser;
 import com.edu.parking_api.auth.presentation.dto.AuthTokensResponse;
+import com.edu.parking_api.auth.presentation.dto.ChangePasswordRequest;
 import com.edu.parking_api.auth.presentation.dto.CurrentUserResponse;
 import com.edu.parking_api.auth.presentation.dto.LoginRequest;
 import com.edu.parking_api.auth.presentation.dto.RefreshTokenRequest;
@@ -28,16 +31,19 @@ public class AuthController {
     private final RefreshUseCase refreshUseCase;
     private final LogoutUseCase logoutUseCase;
     private final GetCurrentUserUseCase getCurrentUserUseCase;
+    private final ChangePasswordUseCase changePasswordUseCase;
 
     public AuthController(
             LoginUseCase loginUseCase,
             RefreshUseCase refreshUseCase,
             LogoutUseCase logoutUseCase,
-            GetCurrentUserUseCase getCurrentUserUseCase) {
+            GetCurrentUserUseCase getCurrentUserUseCase,
+            ChangePasswordUseCase changePasswordUseCase) {
         this.loginUseCase = loginUseCase;
         this.refreshUseCase = refreshUseCase;
         this.logoutUseCase = logoutUseCase;
         this.getCurrentUserUseCase = getCurrentUserUseCase;
+        this.changePasswordUseCase = changePasswordUseCase;
     }
 
     @PostMapping("/login")
@@ -71,6 +77,18 @@ public class AuthController {
                 user.getLastName(),
                 user.isPlatformOwner()
         ));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<AuthTokensResponse> changePassword(
+            @CurrentUser AuthenticatedUser authenticatedUser,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        AuthTokens tokens = changePasswordUseCase.execute(new ChangePasswordCommand(
+                authenticatedUser.id(),
+                request.getCurrentPassword(),
+                request.getNewPassword()
+        ));
+        return ResponseEntity.ok(toResponse(tokens));
     }
 
     private AuthTokensResponse toResponse(AuthTokens tokens) {

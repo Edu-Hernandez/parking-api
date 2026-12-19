@@ -8,14 +8,17 @@ import com.edu.parking_api.members.application.ChangeMemberRoleUseCase;
 import com.edu.parking_api.members.application.CreateCompanyUserUseCase;
 import com.edu.parking_api.members.application.ListMembersUseCase;
 import com.edu.parking_api.members.application.RemoveMemberUseCase;
+import com.edu.parking_api.members.application.ResetMemberPasswordUseCase;
 import com.edu.parking_api.members.application.dto.AddMemberCommand;
 import com.edu.parking_api.members.application.dto.ChangeMemberRoleCommand;
 import com.edu.parking_api.members.application.dto.CreateCompanyUserCommand;
 import com.edu.parking_api.members.application.dto.MemberDetails;
+import com.edu.parking_api.members.application.dto.ResetMemberPasswordCommand;
 import com.edu.parking_api.members.presentation.dto.AddMemberRequest;
 import com.edu.parking_api.members.presentation.dto.ChangeMemberRoleRequest;
 import com.edu.parking_api.members.presentation.dto.CreateCompanyUserRequest;
 import com.edu.parking_api.members.presentation.dto.MemberResponse;
+import com.edu.parking_api.members.presentation.dto.ResetMemberPasswordRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,18 +43,21 @@ public class CompanyMemberController {
     private final ChangeMemberRoleUseCase changeMemberRoleUseCase;
     private final RemoveMemberUseCase removeMemberUseCase;
     private final CreateCompanyUserUseCase createCompanyUserUseCase;
+    private final ResetMemberPasswordUseCase resetMemberPasswordUseCase;
 
     public CompanyMemberController(
             ListMembersUseCase listMembersUseCase,
             AddMemberUseCase addMemberUseCase,
             ChangeMemberRoleUseCase changeMemberRoleUseCase,
             RemoveMemberUseCase removeMemberUseCase,
-            CreateCompanyUserUseCase createCompanyUserUseCase) {
+            CreateCompanyUserUseCase createCompanyUserUseCase,
+            ResetMemberPasswordUseCase resetMemberPasswordUseCase) {
         this.listMembersUseCase = listMembersUseCase;
         this.addMemberUseCase = addMemberUseCase;
         this.changeMemberRoleUseCase = changeMemberRoleUseCase;
         this.removeMemberUseCase = removeMemberUseCase;
         this.createCompanyUserUseCase = createCompanyUserUseCase;
+        this.resetMemberPasswordUseCase = resetMemberPasswordUseCase;
     }
 
     @GetMapping("/members")
@@ -100,6 +106,20 @@ public class CompanyMemberController {
             @PathVariable UUID companyId,
             @PathVariable UUID userId) {
         removeMemberUseCase.execute(actor.id(), companyId, userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/members/{userId}/password")
+    public ResponseEntity<Void> resetPassword(
+            @CurrentUser AuthenticatedUser actor,
+            @PathVariable UUID companyId,
+            @PathVariable UUID userId,
+            @Valid @RequestBody ResetMemberPasswordRequest request) {
+        resetMemberPasswordUseCase.execute(actor.id(), new ResetMemberPasswordCommand(
+                companyId,
+                userId,
+                request.getNewPassword()
+        ));
         return ResponseEntity.noContent().build();
     }
 

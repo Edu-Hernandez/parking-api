@@ -4,8 +4,8 @@ import com.edu.parking_api.auth.application.dto.AuthTokens;
 import com.edu.parking_api.auth.domain.exception.InvalidRefreshTokenException;
 import com.edu.parking_api.auth.domain.model.RefreshToken;
 import com.edu.parking_api.auth.domain.port.TokenProvider;
-import com.edu.parking_api.auth.domain.repository.RefreshTokenRepository;
 import com.edu.parking_api.support.Fixtures;
+import com.edu.parking_api.support.InMemoryRefreshTokenRepository;
 import com.edu.parking_api.users.domain.model.User;
 import com.edu.parking_api.users.domain.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,9 +13,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -123,29 +120,4 @@ class RefreshUseCaseTest {
         return Fixtures.user(userId, active, false);
     }
 
-    /** Repositorio en memoria para aislar la lógica de negocio de JPA. */
-    static class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
-
-        private final Map<UUID, RefreshToken> store = new HashMap<>();
-
-        @Override
-        public RefreshToken save(RefreshToken refreshToken) {
-            store.put(refreshToken.getId(), refreshToken);
-            return refreshToken;
-        }
-
-        @Override
-        public Optional<RefreshToken> findByTokenHash(String tokenHash) {
-            return store.values().stream()
-                    .filter(t -> t.getTokenHash().equals(tokenHash))
-                    .findFirst();
-        }
-
-        @Override
-        public List<RefreshToken> findActiveByUserId(UUID userId) {
-            return store.values().stream()
-                    .filter(t -> t.getUserId().equals(userId) && !t.isRevoked())
-                    .toList();
-        }
-    }
 }
