@@ -40,7 +40,7 @@ public class LoginUseCase {
 
         boolean passwordMatches = credentialVerifier.matches(
                 command.password(),
-                user.map(User::getPasswordHash).orElse(DUMMY_PASSWORD_HASH)
+                user.map(u -> u.getPasswordHash()).orElse(DUMMY_PASSWORD_HASH)
         );
 
         if (user.isEmpty() || !user.get().isActive() || !passwordMatches) {

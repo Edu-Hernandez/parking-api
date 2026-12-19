@@ -1,7 +1,6 @@
 package com.edu.parking_api.members.application;
 
 import com.edu.parking_api.members.application.dto.RoleWithPermissions;
-import com.edu.parking_api.members.domain.model.Role;
 import com.edu.parking_api.members.domain.repository.PermissionRepository;
 import com.edu.parking_api.members.domain.repository.RoleRepository;
 import org.springframework.stereotype.Service;
@@ -30,7 +29,7 @@ public class ListRolesUseCase {
         Map<UUID, List<String>> permissionsByRole = permissionRepository.findCodesByRole();
 
         return roleRepository.findAll().stream()
-                .sorted(Comparator.comparing(Role::name))
+                .sorted(Comparator.comparing(role -> role.name()))
                 .map(role -> new RoleWithPermissions(role, permissionsByRole.getOrDefault(role.id(), List.of())))
                 .toList();
     }

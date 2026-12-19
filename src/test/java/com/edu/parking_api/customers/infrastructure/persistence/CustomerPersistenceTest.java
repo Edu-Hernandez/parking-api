@@ -81,7 +81,7 @@ class CustomerPersistenceTest {
         PageResult<Customer> page = customerRepository.findByCompanyId(companyId, 0, 10);
 
         assertEquals(2, page.totalItems());
-        assertEquals(List.of("Ana", "Zoe"), page.items().stream().map(Customer::getFirstName).toList());
+        assertEquals(List.of("Ana", "Zoe"), page.items().stream().map(customer -> customer.getFirstName()).toList());
     }
 
     @Test
@@ -104,7 +104,7 @@ class CustomerPersistenceTest {
         assertEquals(companyId, found.getCompanyId());
         assertNull(found.getUserId());
         assertEquals(List.of(mine.getId()),
-                vehicleRepository.findByCustomerId(owner.getId()).stream().map(Vehicle::getId).toList());
+                vehicleRepository.findByCustomerId(owner.getId()).stream().map(vehicle -> vehicle.getId()).toList());
         assertEquals(1, vehicleRepository.findByCustomerIdIn(List.of(owner.getId())).size());
         assertTrue(vehicleRepository.findByIdAndCustomerId(mine.getId(), otherOwner.getId()).isEmpty());
         assertTrue(vehicleRepository.findByCompanyIdAndCustomerOwnedLicensePlate(seeder.company(), "ABC123").isEmpty());

@@ -102,7 +102,7 @@ final class ParkingSchedulePersistenceMapper {
         }
         List<ScheduleException> exceptions = new ArrayList<>();
         byDate.forEach((date, dateRows) -> {
-            boolean closed = dateRows.stream().anyMatch(ParkingScheduleExceptionJpaEntity::isClosed);
+            boolean closed = dateRows.stream().anyMatch(row -> row.isClosed());
             List<ScheduleRange> ranges = closed ? List.of() : dateRows.stream()
                     .map(row -> new ScheduleRange(row.getOpeningTime(), row.getClosingTime(), row.isClosesNextDay()))
                     .toList();

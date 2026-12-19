@@ -46,9 +46,9 @@ public class ListMyCompaniesUseCase {
         }
 
         Map<UUID, Company> companies = companyRepository
-                .findAllByIds(memberships.stream().map(CompanyMember::getCompanyId).toList())
+                .findAllByIds(memberships.stream().map(membership -> membership.getCompanyId()).toList())
                 .stream()
-                .collect(Collectors.toMap(Company::getId, Function.identity()));
+                .collect(Collectors.toMap(company -> company.getId(), Function.identity()));
         Map<UUID, Role> roles = roleResolver.allById();
         Map<UUID, List<String>> permissionsByRole = permissionRepository.findCodesByRole();
 
@@ -63,7 +63,7 @@ public class ListMyCompaniesUseCase {
                             role.name(),
                             permissionsByRole.getOrDefault(role.id(), List.of()));
                 })
-                .sorted(Comparator.comparing(MyCompany::businessName))
+                .sorted(Comparator.comparing(company -> company.businessName()))
                 .toList();
     }
 }

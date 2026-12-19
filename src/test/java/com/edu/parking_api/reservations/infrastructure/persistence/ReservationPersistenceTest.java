@@ -270,7 +270,7 @@ class ReservationPersistenceTest {
     }
 
     private static List<UUID> ids(PageResult<Reservation> page) {
-        return page.items().stream().map(Reservation::getId).toList();
+        return page.items().stream().map(reservation -> reservation.getId()).toList();
     }
 
     private static String plate() {

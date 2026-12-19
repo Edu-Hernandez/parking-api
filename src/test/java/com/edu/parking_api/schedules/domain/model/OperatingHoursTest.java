@@ -289,7 +289,7 @@ class OperatingHoursTest {
 
     private static Map<LocalDate, ScheduleException> exceptions(ScheduleException... exceptions) {
         return java.util.Arrays.stream(exceptions)
-                .collect(java.util.stream.Collectors.toMap(ScheduleException::date, e -> e));
+                .collect(java.util.stream.Collectors.toMap(exception -> exception.date(), exception -> exception));
     }
 
     private static Instant local(String dateTime) {

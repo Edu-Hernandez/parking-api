@@ -13,6 +13,6 @@ public record RangeInput(LocalTime opensAt, LocalTime closesAt, boolean closesNe
     }
 
     public static List<ScheduleRange> toDomain(List<RangeInput> inputs) {
-        return inputs == null ? List.of() : inputs.stream().map(RangeInput::toDomain).toList();
+        return inputs == null ? List.of() : inputs.stream().map(input -> input.toDomain()).toList();
     }
 }

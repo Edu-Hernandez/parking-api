@@ -48,9 +48,9 @@ public class ListMembersUseCase {
                 companyId, Paging.page(page), Paging.size(size));
 
         // Una consulta de usuarios y otra de roles para toda la página, sin N+1.
-        List<UUID> userIds = members.items().stream().map(CompanyMember::getUserId).toList();
+        List<UUID> userIds = members.items().stream().map(member -> member.getUserId()).toList();
         Map<UUID, User> users = userRepository.findAllByIds(userIds).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity()));
+                .collect(Collectors.toMap(user -> user.getId(), Function.identity()));
         Map<UUID, Role> roles = roleResolver.allById();
 
         return members.map(member -> MemberDetails.of(

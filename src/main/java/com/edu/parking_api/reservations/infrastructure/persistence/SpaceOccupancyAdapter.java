@@ -44,7 +44,7 @@ public class SpaceOccupancyAdapter implements SpaceOccupancy {
     @Override
     @SuppressWarnings("unchecked")
     public Set<UUID> findOccupiedSpaceIds(UUID parkingId, Instant from, Instant to) {
-        List<String> blockingStatuses = ReservationStatus.blocking().stream().map(Enum::name).toList();
+        List<String> blockingStatuses = ReservationStatus.blocking().stream().map(status -> status.name()).toList();
         List<Object> rows = entityManager.createNativeQuery(OCCUPIED_SPACES_SQL)
                 .setParameter("parkingId", parkingId)
                 .setParameter("blockingStatuses", blockingStatuses)
@@ -57,7 +57,7 @@ public class SpaceOccupancyAdapter implements SpaceOccupancy {
     @Override
     @SuppressWarnings("unchecked")
     public List<ActiveReservationSummary> findActiveReservationsAt(UUID parkingId, Instant at) {
-        List<String> blockingStatuses = ReservationStatus.blocking().stream().map(Enum::name).toList();
+        List<String> blockingStatuses = ReservationStatus.blocking().stream().map(status -> status.name()).toList();
         List<Object[]> rows = entityManager.createNativeQuery(ACTIVE_RESERVATIONS_AT_SQL)
                 .setParameter("parkingId", parkingId)
                 .setParameter("blockingStatuses", blockingStatuses)

@@ -36,6 +36,6 @@ public class RoleResolver {
 
     public Map<UUID, Role> allById() {
         return roleRepository.findAll().stream()
-                .collect(Collectors.toMap(Role::id, Function.identity()));
+                .collect(Collectors.toMap(role -> role.id(), Function.identity()));
     }
 }

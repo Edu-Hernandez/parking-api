@@ -55,7 +55,7 @@ public class RefreshUseCase {
         }
 
         User user = userRepository.findById(stored.getUserId())
-                .filter(User::isActive)
+                .filter(u -> u.isActive())
                 .orElseThrow(InvalidRefreshTokenException::new);
 
         refreshTokenService.revoke(stored, RefreshTokenRevokeReason.ROTATED);

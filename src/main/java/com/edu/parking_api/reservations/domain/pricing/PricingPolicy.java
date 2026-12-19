@@ -9,9 +9,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Política de cálculo de importes. Es una función pura: el total depende solo de los términos y del
@@ -77,19 +77,19 @@ public final class PricingPolicy {
         long blocks = ceilDiv(stay.toNanos(), NANOS_PER_HOUR);
 
         long regularBlocks = 0;
-        Map<LocalDate, Long> nightBlocksByNight = new HashMap<>();
+        Set<LocalDate> nightsCovered = new HashSet<>();
         for (long block = 0; block < blocks; block++) {
             Instant blockStart = start.plus(Duration.ofHours(block));
             LocalDateTime local = blockStart.atZone(terms.zone()).toLocalDateTime();
             Optional<LocalDate> night = nightPackage.windowStartDate(local);
             if (night.isPresent()) {
-                nightBlocksByNight.merge(night.get(), 1L, Long::sum);
+                nightsCovered.add(night.get());
             } else {
                 regularBlocks++;
             }
         }
 
-        long nights = Math.max(1L, nightBlocksByNight.size());
+        long nights = Math.max(1L, nightsCovered.size());
         BigDecimal nightsCost = nightPackage.rate().multiply(BigDecimal.valueOf(nights));
         BigDecimal extraHoursCost = hourlyRate.multiply(BigDecimal.valueOf(regularBlocks));
         return nightsCost.add(extraHoursCost);

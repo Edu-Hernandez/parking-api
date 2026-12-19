@@ -118,7 +118,7 @@ public final class OperatingHours {
     // Ordena por inicio y une las ventanas que se solapan o se tocan.
     private static List<Window> merge(List<Window> windows) {
         List<Window> sorted = new ArrayList<>(windows);
-        sorted.sort(Comparator.comparing(Window::start));
+        sorted.sort(Comparator.comparing(window -> window.start()));
         List<Window> merged = new ArrayList<>();
         for (Window window : sorted) {
             int lastIndex = merged.size() - 1;

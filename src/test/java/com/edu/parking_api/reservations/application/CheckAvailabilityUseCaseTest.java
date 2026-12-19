@@ -100,7 +100,7 @@ class CheckAvailabilityUseCaseTest {
 
         assertTrue(result.operating());
         assertNull(result.reason());
-        assertEquals(List.of("A1", "A3"), result.spaces().stream().map(ParkingSpace::getCode).toList());
+        assertEquals(List.of("A1", "A3"), result.spaces().stream().map(space -> space.getCode()).toList());
     }
 
     @Test
