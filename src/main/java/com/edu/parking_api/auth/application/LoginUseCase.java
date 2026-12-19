@@ -48,7 +48,8 @@ public class LoginUseCase {
         }
 
         User authenticated = user.get();
-        String accessToken = tokenProvider.issue(authenticated.getId(), authenticated.getEmail());
+        String accessToken = tokenProvider.issue(
+                authenticated.getId(), authenticated.getEmail(), authenticated.getTokenVersion());
         String refreshToken = refreshTokenService.issue(authenticated.getId());
         return new AuthTokens(accessToken, refreshToken);
     }

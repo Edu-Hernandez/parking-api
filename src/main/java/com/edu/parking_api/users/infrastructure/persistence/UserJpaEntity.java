@@ -50,6 +50,9 @@ public class UserJpaEntity {
     @Column(name = "is_platform_owner", nullable = false)
     private Boolean isPlatformOwner = false;
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -148,6 +151,14 @@ public class UserJpaEntity {
 
     public void setIsPlatformOwner(Boolean isPlatformOwner) {
         this.isPlatformOwner = isPlatformOwner;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(int tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 
     public Instant getCreatedAt() {

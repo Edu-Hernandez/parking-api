@@ -64,9 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             AuthenticatedUser user = tokenProvider.parse(token);
-            // Rechaza usuarios desactivados aunque el JWT siga vigente.
-            // Lanza InvalidAccessTokenException si no existe o está inactivo.
-            getCurrentUserUseCase.execute(user.id());
+            getCurrentUserUseCase.execute(user.id(), user.tokenVersion());
             request.setAttribute(AUTHENTICATED_USER_ATTRIBUTE, user);
             filterChain.doFilter(request, response);
         } catch (InvalidAccessTokenException ex) {

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public interface TokenProvider {
 
-    String issue(UUID userId, String email);
-
+    String issue(UUID userId, String email, int tokenVersion);
+    
     AuthenticatedUser parse(String token);
 }

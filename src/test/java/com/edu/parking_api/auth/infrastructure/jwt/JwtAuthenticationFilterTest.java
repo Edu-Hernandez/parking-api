@@ -19,7 +19,7 @@ import static org.mockito.Mockito.when;
 
 class JwtAuthenticationFilterTest {
 
-    private final AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), "ana@example.com");
+    private final AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), "ana@example.com", 0);
 
     private TokenProvider tokenProvider;
     private GetCurrentUserUseCase getCurrentUserUseCase;
@@ -92,8 +92,10 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    void rejectsValidTokenOfDeactivatedUser() throws Exception {
-        when(getCurrentUserUseCase.execute(user.id())).thenThrow(new InvalidAccessTokenException());
+    void rejectsValidTokenOfDeactivatedOrInvalidatedSession() throws Exception {
+        // Usuario desactivado o con versión de sesión distinta (cambio de contraseña).
+        when(getCurrentUserUseCase.execute(user.id(), user.tokenVersion()))
+                .thenThrow(new InvalidAccessTokenException());
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         MockFilterChain chain = run("GET", "/api/v1/auth/me", "Bearer valid", response);

@@ -3,6 +3,7 @@ package com.edu.parking_api.auth.application;
 import com.edu.parking_api.auth.application.dto.AuthTokens;
 import com.edu.parking_api.auth.domain.exception.InvalidRefreshTokenException;
 import com.edu.parking_api.auth.domain.model.RefreshToken;
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import com.edu.parking_api.auth.domain.port.TokenProvider;
 import com.edu.parking_api.users.domain.model.User;
 import com.edu.parking_api.users.domain.repository.UserRepository;
@@ -31,23 +32,21 @@ public class RefreshUseCase {
         this.tokenProvider = tokenProvider;
     }
 
-    /**
-     * Rota el refresh token: el usado queda revocado y se emite uno nuevo
-     * junto con un access token nuevo.
-     * noRollbackFor: si se detecta reuso, la revocación de todas las sesiones
-     * debe persistir aunque la respuesta sea 401.
-     */
+    // Rota el refresh token: el usado queda revocado y se emite uno nuevo
+    // junto con un access token nuevo.
+    // noRollbackFor: si se detecta reuso, la revocación de todas las sesiones
+    // debe persistir aunque la respuesta sea 401.
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public AuthTokens execute(String rawRefreshToken) {
         RefreshToken stored = refreshTokenService.find(rawRefreshToken)
                 .orElseThrow(InvalidRefreshTokenException::new);
 
         if (stored.isRevoked()) {
-            // Un token ya rotado o cerrado se volvió a usar: posible robo.
-            // Se cierran todas las sesiones del usuario.
-            log.warn("Reuso de refresh token detectado para el usuario {}; se revocan todas sus sesiones",
-                    stored.getUserId());
-            refreshTokenService.revokeAllActive(stored.getUserId());
+            if (stored.isSuspiciousReuse()) {
+                log.warn("Reuso de refresh token detectado para el usuario {}; se revocan todas sus sesiones",
+                        stored.getUserId());
+                refreshTokenService.revokeAllActive(stored.getUserId(), RefreshTokenRevokeReason.REUSE_DETECTED);
+            }
             throw new InvalidRefreshTokenException();
         }
 
@@ -59,9 +58,9 @@ public class RefreshUseCase {
                 .filter(User::isActive)
                 .orElseThrow(InvalidRefreshTokenException::new);
 
-        refreshTokenService.revoke(stored);
+        refreshTokenService.revoke(stored, RefreshTokenRevokeReason.ROTATED);
         String newRefreshToken = refreshTokenService.issue(user.getId());
-        String accessToken = tokenProvider.issue(user.getId(), user.getEmail());
+        String accessToken = tokenProvider.issue(user.getId(), user.getEmail(), user.getTokenVersion());
         return new AuthTokens(accessToken, newRefreshToken);
     }
 }

@@ -16,10 +16,11 @@ public class GetCurrentUserUseCase {
         this.userRepository = userRepository;
     }
 
-    public User execute(UUID userId) {
+    // Carga el usuario del access token y valida que la sesión siga vigente.
+    public User execute(UUID userId, int tokenVersion) {
         User user = userRepository.findById(userId)
                 .orElseThrow(InvalidAccessTokenException::new);
-        if (!user.isActive()) {
+        if (!user.isActive() || user.getTokenVersion() != tokenVersion) {
             throw new InvalidAccessTokenException();
         }
         return user;

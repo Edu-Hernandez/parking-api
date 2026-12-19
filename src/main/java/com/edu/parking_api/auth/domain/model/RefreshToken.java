@@ -12,6 +12,7 @@ public class RefreshToken {
     private final Instant expiresAt;
     private final Instant createdAt;
     private Instant revokedAt;
+    private RefreshTokenRevokeReason revokeReason;
 
     private RefreshToken(
             UUID id,
@@ -19,17 +20,19 @@ public class RefreshToken {
             String tokenHash,
             Instant expiresAt,
             Instant createdAt,
-            Instant revokedAt) {
+            Instant revokedAt,
+            RefreshTokenRevokeReason revokeReason) {
         this.id = id;
         this.userId = userId;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
         this.revokedAt = revokedAt;
+        this.revokeReason = revokeReason;
     }
 
     public static RefreshToken issue(UUID userId, String tokenHash, Duration ttl, Instant now) {
-        return new RefreshToken(UUID.randomUUID(), userId, tokenHash, now.plus(ttl), now, null);
+        return new RefreshToken(UUID.randomUUID(), userId, tokenHash, now.plus(ttl), now, null, null);
     }
 
     public static RefreshToken reconstitute(
@@ -38,18 +41,26 @@ public class RefreshToken {
             String tokenHash,
             Instant expiresAt,
             Instant createdAt,
-            Instant revokedAt) {
-        return new RefreshToken(id, userId, tokenHash, expiresAt, createdAt, revokedAt);
+            Instant revokedAt,
+            RefreshTokenRevokeReason revokeReason) {
+        return new RefreshToken(id, userId, tokenHash, expiresAt, createdAt, revokedAt, revokeReason);
     }
 
-    public void revoke(Instant now) {
+    /** Revoca el token una sola vez: la primera revocación conserva su motivo. */
+    public void revoke(Instant now, RefreshTokenRevokeReason reason) {
         if (revokedAt == null) {
             revokedAt = now;
+            revokeReason = reason;
         }
     }
 
     public boolean isRevoked() {
         return revokedAt != null;
+    }
+
+    // Indica si un uso de este token revocado es reuso sospechoso (posible robo).
+    public boolean isSuspiciousReuse() {
+        return revokeReason == null || revokeReason == RefreshTokenRevokeReason.ROTATED;
     }
 
     public boolean isExpiredAt(Instant now) {
@@ -78,5 +89,9 @@ public class RefreshToken {
 
     public Instant getRevokedAt() {
         return revokedAt;
+    }
+
+    public RefreshTokenRevokeReason getRevokeReason() {
+        return revokeReason;
     }
 }

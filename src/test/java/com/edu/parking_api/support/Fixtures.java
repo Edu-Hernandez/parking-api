@@ -30,7 +30,7 @@ public final class Fixtures {
 
     public static User user(UUID id, String email, boolean active, boolean platformOwner) {
         return User.reconstitute(id, "DNI", "12345678", "Ana", "Pérez", email,
-                "hash", null, active, platformOwner, Instant.now(), Instant.now());
+                "hash", null, active, platformOwner, 0, Instant.now(), Instant.now());
     }
 
     public static Company company(UUID id, String name, CompanyStatus status) {

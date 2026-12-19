@@ -1,6 +1,7 @@
 package com.edu.parking_api.auth.application;
 
 import com.edu.parking_api.auth.domain.model.RefreshToken;
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import com.edu.parking_api.auth.domain.repository.RefreshTokenRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -46,15 +47,15 @@ public class RefreshTokenService {
         return repository.findByTokenHash(hash(rawToken));
     }
 
-    public void revoke(RefreshToken token) {
-        token.revoke(Instant.now());
+    public void revoke(RefreshToken token, RefreshTokenRevokeReason reason) {
+        token.revoke(Instant.now(), reason);
         repository.save(token);
     }
 
-    public void revokeAllActive(UUID userId) {
+    public void revokeAllActive(UUID userId, RefreshTokenRevokeReason reason) {
         Instant now = Instant.now();
         for (RefreshToken token : repository.findActiveByUserId(userId)) {
-            token.revoke(now);
+            token.revoke(now, reason);
             repository.save(token);
         }
     }

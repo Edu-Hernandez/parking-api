@@ -2,6 +2,7 @@ package com.edu.parking_api.auth.application;
 
 import com.edu.parking_api.auth.application.dto.AuthTokens;
 import com.edu.parking_api.auth.application.dto.ChangePasswordCommand;
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import com.edu.parking_api.auth.domain.port.CredentialVerifier;
 import com.edu.parking_api.auth.domain.port.TokenProvider;
 import com.edu.parking_api.exception.InvalidInputException;
@@ -20,6 +21,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 class ChangePasswordUseCaseTest {
@@ -32,6 +34,7 @@ class ChangePasswordUseCaseTest {
     private UserRepository userRepository;
     private CredentialVerifier credentialVerifier;
     private PasswordEncoder passwordEncoder;
+    private TokenProvider tokenProvider;
     private RefreshTokenService refreshTokenService;
     private InMemoryRefreshTokenRepository refreshRepository;
     private ChangePasswordUseCase useCase;
@@ -41,14 +44,14 @@ class ChangePasswordUseCaseTest {
         userRepository = mock(UserRepository.class);
         credentialVerifier = mock(CredentialVerifier.class);
         passwordEncoder = mock(PasswordEncoder.class);
-        TokenProvider tokenProvider = mock(TokenProvider.class);
+        tokenProvider = mock(TokenProvider.class);
         refreshRepository = new InMemoryRefreshTokenRepository();
         refreshTokenService = new RefreshTokenService(refreshRepository, 14);
 
         useCase = new ChangePasswordUseCase(
                 userRepository, credentialVerifier, passwordEncoder, refreshTokenService, tokenProvider);
 
-        when(tokenProvider.issue(any(), any())).thenReturn("new-access-token");
+        when(tokenProvider.issue(any(), any(), anyInt())).thenReturn("new-access-token");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user()));
         when(credentialVerifier.matches("actual-123", CURRENT_HASH)).thenReturn(true);
         when(credentialVerifier.matches("nueva-456", CURRENT_HASH)).thenReturn(false);
@@ -71,6 +74,24 @@ class ChangePasswordUseCaseTest {
         assertTrue(refreshTokenService.find(otherSession).orElseThrow().isRevoked());
         assertEquals("new-access-token", tokens.accessToken());
         assertFalse(refreshTokenService.find(tokens.refreshToken()).orElseThrow().isRevoked());
+    }
+
+    @Test
+    void revokedOtherSessionsCarryThePasswordChangedReason() {
+        String otherSession = refreshTokenService.issue(userId);
+
+        useCase.execute(new ChangePasswordCommand(userId, "actual-123", "nueva-456"));
+
+        assertEquals(RefreshTokenRevokeReason.PASSWORD_CHANGED,
+                refreshTokenService.find(otherSession).orElseThrow().getRevokeReason());
+    }
+
+    @Test
+    void incrementsTokenVersionAndIssuesAccessTokenWithTheNewVersion() {
+        useCase.execute(new ChangePasswordCommand(userId, "actual-123", "nueva-456"));
+
+        verify(userRepository).save(argThat(user -> user.getTokenVersion() == 1));
+        verify(tokenProvider).issue(userId, Fixtures.USER_EMAIL, 1);
     }
 
     @Test

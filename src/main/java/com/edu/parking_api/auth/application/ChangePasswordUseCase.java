@@ -2,6 +2,7 @@ package com.edu.parking_api.auth.application;
 
 import com.edu.parking_api.auth.application.dto.AuthTokens;
 import com.edu.parking_api.auth.application.dto.ChangePasswordCommand;
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import com.edu.parking_api.auth.domain.port.CredentialVerifier;
 import com.edu.parking_api.auth.domain.port.TokenProvider;
 import com.edu.parking_api.exception.InvalidInputException;
@@ -48,11 +49,12 @@ public class ChangePasswordUseCase {
         }
 
         user.changePassword(passwordEncoder.encode(command.newPassword()));
+        user.invalidateSessions();
         userRepository.save(user);
 
-        // Revoca sesiones activas en otros dispositivos y emite un nuevo par de tokens para esta sesión.
-        refreshTokenService.revokeAllActive(user.getId());
-        String accessToken = tokenProvider.issue(user.getId(), user.getEmail());
+        // Revoca los refresh tokens de otros dispositivos y emite un nuevo par de tokens para esta sesión.
+        refreshTokenService.revokeAllActive(user.getId(), RefreshTokenRevokeReason.PASSWORD_CHANGED);
+        String accessToken = tokenProvider.issue(user.getId(), user.getEmail(), user.getTokenVersion());
         String refreshToken = refreshTokenService.issue(user.getId());
         return new AuthTokens(accessToken, refreshToken);
     }

@@ -18,6 +18,7 @@ final class UserPersistenceMapper {
         entity.setPhone(user.getPhone());
         entity.setIsActive(user.isActive());
         entity.setIsPlatformOwner(user.isPlatformOwner());
+        entity.setTokenVersion(user.getTokenVersion());
         entity.setCreatedAt(user.getCreatedAt());
         entity.setUpdatedAt(user.getUpdatedAt());
         return entity;
@@ -35,6 +36,7 @@ final class UserPersistenceMapper {
                 entity.getPhone(),
                 Boolean.TRUE.equals(entity.getIsActive()),
                 Boolean.TRUE.equals(entity.getIsPlatformOwner()),
+                entity.getTokenVersion(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );

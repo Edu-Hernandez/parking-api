@@ -18,6 +18,7 @@ public class User {
     private String phone;
     private boolean active;
     private boolean platformOwner;
+    private int tokenVersion;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -61,6 +62,7 @@ public class User {
             String phone,
             boolean active,
             boolean platformOwner,
+            int tokenVersion,
             Instant createdAt,
             Instant updatedAt) {
         User user = new User();
@@ -74,6 +76,7 @@ public class User {
         user.phone = phone;
         user.active = active;
         user.platformOwner = platformOwner;
+        user.tokenVersion = tokenVersion;
         user.createdAt = createdAt;
         user.updatedAt = updatedAt;
         return user;
@@ -84,8 +87,16 @@ public class User {
         this.passwordHash = newPasswordHash;
     }
 
+    public void invalidateSessions() {
+        this.tokenVersion++;
+    }
+
     public UUID getId() {
         return id;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 
     public String getDocumentType() {

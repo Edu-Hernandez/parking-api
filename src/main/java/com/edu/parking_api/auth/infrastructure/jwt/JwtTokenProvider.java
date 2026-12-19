@@ -20,6 +20,9 @@ import java.util.UUID;
 @Component
 public class JwtTokenProvider implements TokenProvider {
 
+    private static final String CLAIM_EMAIL = "email";
+    private static final String CLAIM_TOKEN_VERSION = "tv";
+
     private final SecretKey secretKey;
     private final Duration expiration;
 
@@ -36,11 +39,12 @@ public class JwtTokenProvider implements TokenProvider {
     }
 
     @Override
-    public String issue(UUID userId, String email) {
+    public String issue(UUID userId, String email, int tokenVersion) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(userId.toString())
-                .claim("email", email)
+                .claim(CLAIM_EMAIL, email)
+                .claim(CLAIM_TOKEN_VERSION, tokenVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(expiration)))
                 .signWith(secretKey)
@@ -55,13 +59,29 @@ public class JwtTokenProvider implements TokenProvider {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-            String email = claims.get("email", String.class);
+            String email = claims.get(CLAIM_EMAIL, String.class);
             if (email == null || email.isBlank()) {
                 throw new InvalidAccessTokenException();
             }
-            return new AuthenticatedUser(UUID.fromString(claims.getSubject()), email);
+            return new AuthenticatedUser(
+                    UUID.fromString(claims.getSubject()),
+                    email,
+                    readTokenVersion(claims));
         } catch (JwtException | IllegalArgumentException ex) {
             throw new InvalidAccessTokenException();
         }
+    }
+
+    // Los tokens emitidos antes del versionado no traen el claim "tv": se tratan como versión 0
+    // para que el despliegue no cierre todas las sesiones existentes.
+    private static int readTokenVersion(Claims claims) {
+        Object raw = claims.get(CLAIM_TOKEN_VERSION);
+        if (raw == null) {
+            return 0;
+        }
+        if (raw instanceof Number number) {
+            return number.intValue();
+        }
+        throw new InvalidAccessTokenException();
     }
 }

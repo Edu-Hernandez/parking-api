@@ -69,7 +69,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public ResponseEntity<CurrentUserResponse> me(@CurrentUser AuthenticatedUser authenticatedUser) {
-        User user = getCurrentUserUseCase.execute(authenticatedUser.id());
+        User user = getCurrentUserUseCase.execute(authenticatedUser.id(), authenticatedUser.tokenVersion());
         return ResponseEntity.ok(new CurrentUserResponse(
                 user.getId(),
                 user.getEmail(),

@@ -2,6 +2,7 @@ package com.edu.parking_api.members.application;
 
 import com.edu.parking_api.auth.application.RefreshTokenService;
 import com.edu.parking_api.auth.domain.exception.PermissionDeniedException;
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import com.edu.parking_api.members.application.dto.ResetMemberPasswordCommand;
 import com.edu.parking_api.members.domain.exception.MemberNotFoundException;
 import com.edu.parking_api.members.domain.model.CompanyMember;
@@ -11,9 +12,11 @@ import com.edu.parking_api.members.domain.repository.CompanyMemberRepository;
 import com.edu.parking_api.members.domain.repository.RoleRepository;
 import com.edu.parking_api.support.Fixtures;
 import com.edu.parking_api.support.InMemoryRefreshTokenRepository;
+import com.edu.parking_api.users.domain.model.User;
 import com.edu.parking_api.users.domain.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,6 +83,17 @@ class ResetMemberPasswordUseCaseTest {
         useCase.execute(actorId, new ResetMemberPasswordCommand(companyId, targetUserId, "nueva-456"));
 
         assertTrue(refreshTokenService.find(session).orElseThrow().isRevoked());
+        assertEquals(RefreshTokenRevokeReason.PASSWORD_CHANGED,
+                refreshTokenService.find(session).orElseThrow().getRevokeReason());
+    }
+
+    @Test
+    void invalidatesTheAccessTokensOfTheMember() {
+        useCase.execute(actorId, new ResetMemberPasswordCommand(companyId, targetUserId, "nueva-456"));
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertEquals(1, saved.getValue().getTokenVersion());
     }
 
     @Test

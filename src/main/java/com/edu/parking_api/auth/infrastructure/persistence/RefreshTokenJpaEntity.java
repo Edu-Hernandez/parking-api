@@ -1,7 +1,10 @@
 package com.edu.parking_api.auth.infrastructure.persistence;
 
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -26,6 +29,10 @@ public class RefreshTokenJpaEntity {
 
     @Column(name = "revoked_at")
     private Instant revokedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "revoke_reason", length = 30)
+    private RefreshTokenRevokeReason revokeReason;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -70,6 +77,14 @@ public class RefreshTokenJpaEntity {
 
     public void setRevokedAt(Instant revokedAt) {
         this.revokedAt = revokedAt;
+    }
+
+    public RefreshTokenRevokeReason getRevokeReason() {
+        return revokeReason;
+    }
+
+    public void setRevokeReason(RefreshTokenRevokeReason revokeReason) {
+        this.revokeReason = revokeReason;
     }
 
     public Instant getCreatedAt() {

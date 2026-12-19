@@ -1,6 +1,7 @@
 package com.edu.parking_api.members.application;
 
 import com.edu.parking_api.auth.application.RefreshTokenService;
+import com.edu.parking_api.auth.domain.model.RefreshTokenRevokeReason;
 import com.edu.parking_api.members.application.dto.ResetMemberPasswordCommand;
 import com.edu.parking_api.members.domain.exception.MemberNotFoundException;
 import com.edu.parking_api.members.domain.model.CompanyMember;
@@ -61,9 +62,11 @@ public class ResetMemberPasswordUseCase {
                 .orElseThrow(UserNotFoundException::new);
 
         user.changePassword(passwordEncoder.encode(command.newPassword()));
+        // Invalida los access tokens vigentes del integrante (ver ChangePasswordUseCase).
+        user.invalidateSessions();
         userRepository.save(user);
 
         // Cierra sesiones activas del integrante para forzar el ingreso con la nueva clave.
-        refreshTokenService.revokeAllActive(user.getId());
+        refreshTokenService.revokeAllActive(user.getId(), RefreshTokenRevokeReason.PASSWORD_CHANGED);
     }
 }

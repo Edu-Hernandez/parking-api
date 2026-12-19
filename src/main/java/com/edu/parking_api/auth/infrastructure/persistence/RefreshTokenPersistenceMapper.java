@@ -13,6 +13,7 @@ final class RefreshTokenPersistenceMapper {
         entity.setTokenHash(token.getTokenHash());
         entity.setExpiresAt(token.getExpiresAt());
         entity.setRevokedAt(token.getRevokedAt());
+        entity.setRevokeReason(token.getRevokeReason());
         entity.setCreatedAt(token.getCreatedAt());
         return entity;
     }
@@ -24,7 +25,8 @@ final class RefreshTokenPersistenceMapper {
                 entity.getTokenHash(),
                 entity.getExpiresAt(),
                 entity.getCreatedAt(),
-                entity.getRevokedAt()
+                entity.getRevokedAt(),
+                entity.getRevokeReason()
         );
     }
 }
