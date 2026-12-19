@@ -74,7 +74,7 @@ class ReservationQuoterTest {
     }
 
     @Test
-    void theNightPackageAppliesToHourlyReservationsOnly() {
+    void hourlyReservationsAreChargedPerHourEvenAtNight() {
         ParkingPricing night = ParkingPricing.of("PEN", new BigDecimal("5"), LocalTime.of(20, 0), LocalTime.of(8, 0));
         // 20:00 a 08:00 en Lima son 01:00Z a 13:00Z del día siguiente.
         Instant nightStart = Instant.parse("2026-06-02T01:00:00Z");
@@ -85,8 +85,8 @@ class ReservationQuoterTest {
         ReservationQuote daily = quoter.quote(parking(ParkingStatus.ACTIVE, night),
                 space(SpaceStatus.AVAILABLE, "5.00", "40.00"), VehicleType.CAR, ReservationType.DAILY, nightStart, nightEnd);
 
-        assertEquals(new BigDecimal("5.00"), hourly.total());
-        assertNotNull(hourly.terms().nightPackage());
+        // Por horas se cobra cada hora (12 x 5.00), también de noche; el paquete nocturno es de OVERNIGHT.
+        assertEquals(new BigDecimal("60.00"), hourly.total());
         assertEquals(new BigDecimal("40.00"), daily.total());
         assertNull(daily.terms().nightPackage());
     }

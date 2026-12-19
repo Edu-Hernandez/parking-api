@@ -25,9 +25,11 @@ import java.util.Optional;
  *       decimales, así que no hay pérdida.</li>
  *   <li><b>Fracciones de hora (HOURLY):</b> la estadía se cuenta en horas completas desde el ingreso y la
  *       última hora, aunque sea parcial, se cobra entera. Mínimo una hora.</li>
- *   <li><b>Paquete nocturno (HOURLY):</b> las horas que comienzan dentro de la ventana nocturna de una misma
- *       noche se cobran juntas como máximo por la tarifa del paquete; si por hora salen más baratas, se
- *       cobran por hora. Las horas fuera de la ventana se cobran por hora.</li>
+ *   <li><b>Por horas de día o de noche (HOURLY):</b> cada hora se cobra a la tarifa por hora, sin importar
+ *       si cae dentro de la ventana nocturna.</li>
+ *   <li><b>Paquete nocturno (OVERNIGHT):</b> las horas que comienzan dentro de la ventana nocturna de una
+ *       misma noche se cobran juntas por la tarifa del paquete nocturno; las horas fuera de la ventana se
+ *       cobran por hora.</li>
  *   <li><b>Día completo (DAILY):</b> se cobra un día por cada bloque de 24 horas, redondeando hacia
  *       arriba. El paquete nocturno no aplica.</li>
  *   <li><b>Más de 24 horas:</b> una reserva por hora no se topa con la tarifa diaria; cada hora cuenta.
