@@ -1,0 +1,11 @@
+.git
+.gitignore
+.gitattributes
+.vscode
+.env
+target/
+db/
+postman/
+docker-compose.yml
+README.md
+*.md
